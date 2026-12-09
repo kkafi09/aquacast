@@ -39,14 +39,14 @@ Gold dari tahun parsial (mode pengembangan 2012–2016) menampilkan rentang tahu
 - Pengembangan: `bun run dev` dengan proxy `/api` ke backend. Frontend tidak menyentuh database; hanya memanggil API. Lokal: `docker-compose` (multi-stage Bun build → `nginx:alpine`, `try_files` untuk SPA, proxy `/api/` lewat `BACKEND_HOST` dan `BACKEND_PORT`).
 
 ## Checklist
-- [ ] Scaffold `frontend/`, Tailwind, shadcn, font
-- [ ] AppShell dan routing
-- [ ] Generator tipe dari OpenAPI
-- [ ] Halaman dashboard dengan 6 KPI
-- [ ] Halaman tren, negara, peta, pipeline
-- [ ] Halaman prediksi dan model (setelah plan 007)
-- [ ] Loading, empty, dan error state di tiap halaman; footer batasan dan sitasi
-- [ ] `nginx.conf.template`, Dockerfile, service di `docker-compose.yml`
+- [x] Scaffold `frontend/`, Tailwind, shadcn, font
+- [x] AppShell dan routing
+- [x] Generator tipe dari OpenAPI
+- [x] Halaman dashboard dengan 6 KPI
+- [x] Halaman tren, negara, peta, pipeline
+- [x] Halaman prediksi dan model (setelah plan 007)
+- [x] Loading, empty, dan error state di tiap halaman; footer batasan dan sitasi
+- [x] `nginx.conf.template`, Dockerfile, service di `docker-compose.yml`
 
 ## Verifikasi & Acceptance (manual)
 - `bun run typecheck` dan lint lulus.
