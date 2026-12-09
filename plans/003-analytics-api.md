@@ -1,0 +1,65 @@
+# 003 — Analytics API (FastAPI, Layered)
+
+**Status:** Pending Review
+**Bergantung pada:** 002
+
+## Konteks & Tujuan
+Menyajikan tabel gold lewat REST API read-only untuk dashboard, dengan arsitektur berlapis kplan versi Python.
+
+Non-goals: autentikasi pengguna, penulisan data.
+
+## Arsitektur Berlapis (adaptasi Python)
+
+| Layer kplan | Implementasi FastAPI |
+| :--- | :--- |
+| Presentation | `*_router.py`: parsing query, validasi Pydantic, status code. Tanpa query DuckDB. |
+| Service | `*_service.py`: aturan bisnis, validasi rentang tahun, pemilihan tabel. Tanpa objek HTTP. |
+| Repository | `*_repository.py`: SQL DuckDB atas Parquet gold. |
+| Domain & shared | `schemas.py` (Pydantic), `errors.py` (`NotFoundError`, `ValidationError`), `shared/duckdb.py` |
+
+```text
+backend/app/modules/
+├── overview/      # KPI ringkasan
+├── trends/        # deret waktu bulanan dan tahunan
+├── flags/         # ranking dan perbandingan negara
+├── gears/         # distribusi geartype
+├── map/           # sel grid untuk peta panas
+└── meta/          # daftar flag, geartype, rentang tahun
+```
+
+## Endpoint (v1)
+
+| Method | Path | Fungsi |
+| :--- | :--- | :--- |
+| GET | `/health` | liveness |
+| GET | `/api/meta` | opsi filter dan rentang data |
+| GET | `/api/overview` | 6 KPI: total fishing hours, total hours, jumlah flag aktif, flag teratas, geartype teratas, rasio fishing (tanpa "kapal aktif" karena kapal unik tidak bisa dihitung dari dataset ini) |
+| GET | `/api/trends/monthly` | deret waktu |
+| GET | `/api/trends/yearly` | agregat tahunan |
+| GET | `/api/flags/ranking` | top N negara |
+| GET | `/api/gears/distribution` | porsi per geartype |
+| GET | `/api/map/grid` | sel 1° (tahun, geartype, flag opsional) |
+
+Filter bersama: `year_from`, `year_to`, `flag`, `geartype`.
+
+- Kontrak dibekukan lewat OpenAPI; frontend men-generate tipe dari `/openapi.json`.
+- Cache respons in-memory (TTL) karena data berubah hanya saat pipeline jalan; cache dibersihkan lewat endpoint internal `POST /internal/cache/clear` (token admin) yang dipanggil task terakhir DAG Airflow.
+- Router `pipeline` hanya klien tipis ke Airflow REST API (lihat plan 002); client-nya berada di layer repository.
+- Error seragam: `{ "error": { "code", "message" } }`.
+
+## Checklist
+- [ ] `shared/duckdb.py` koneksi read-only per request
+- [ ] Modul `meta`, `overview`, `trends`, `flags`, `gears`, `map`
+- [ ] Handler error dan CORS (origin dari env)
+- [ ] Uji unit service (repository di-mock) dan uji integrasi (Parquet fixture)
+- [ ] Ekspor `openapi.json` ke artefak build
+
+## Verifikasi & Acceptance
+- Semua endpoint 200 pada fixture dan pada gold hasil data nyata.
+- Parameter tidak valid menghasilkan 422 dengan format error seragam.
+- `/api/map/grid` untuk satu tahun merespons dalam target < 500 ms (diukur dan dicatat).
+- Tidak ada impor `duckdb` di layer router.
+
+## Risiko & Pertanyaan Terbuka
+- Ukuran respons peta bisa besar; perlu batas sel atau bounding box dari klien.
+- Target latensi baru asumsi; angka final bergantung pada ukuran gold.

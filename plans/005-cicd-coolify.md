@@ -1,0 +1,55 @@
+# 005 — CI/CD & Coolify
+
+**Status:** Pending Review
+**Bergantung pada:** 003, 004
+
+## Konteks & Tujuan
+Pipeline GitHub Actions dua branch dan deploy ke Coolify dengan FE dan BE sebagai service terpisah.
+
+Non-goals: provisioning server, monitoring lanjutan.
+
+## Spesifikasi Teknis
+
+| Branch | Environment | Tag image | Webhook |
+| :--- | :--- | :--- | :--- |
+| `dev` | development | `:dev`, `:dev-${sha}` | `COOLIFY_DEV_BE_WEBHOOK_URL`, `COOLIFY_DEV_FE_WEBHOOK_URL` |
+| `main` | production | `:latest`, `:prod-${sha}` | `COOLIFY_PROD_BE_WEBHOOK_URL`, `COOLIFY_PROD_FE_WEBHOOK_URL` |
+
+Workflow `.github/workflows/deploy.yml`:
+1. **test**: backend (`uv sync --frozen`, `ruff check`, `pytest`) dan frontend (`bun install --frozen-lockfile`, typecheck, lint, test), paralel.
+2. **build-and-push**: Buildx dengan cache `gha`, image `<user>/mancing-backend` dan `<user>/mancing-frontend`.
+3. **deploy**: panggil webhook backend dulu, lalu frontend, dengan pengecekan HTTP code.
+4. **smoke test**: polling healthcheck FE dan `/health` BE.
+- `concurrency` dengan `cancel-in-progress`.
+
+Backend Dockerfile: `python:3.12-slim`, `uv`, user non-root, `HEALTHCHECK` ke `/health`, `uvicorn` entrypoint.
+
+Coolify (via API):
+- Project `mancing`, environment `development` dan `production`.
+- Dua aplikasi docker-image per environment (backend, frontend), domain HTTPS, alias jaringan internal untuk backend.
+- **Volume persisten** untuk `data/` (raw, silver, gold) dipasang ke backend **dan** Airflow.
+- Airflow 3 sebagai service terpisah: `api-server`, `scheduler`, `dag-processor` (komponen terpisah di Airflow 3), dan `triggerer` bila dipakai, plus database Postgres untuk metadata (internal, tanpa port publik). Image Airflow dibangun dari `airflow/Dockerfile` dan memuat DAG serta paket `app.pipeline`; build dan webhook ikut di workflow.
+- UI Airflow tidak diekspos publik tanpa autentikasi; akses lewat domain dengan login atau hanya jaringan internal.
+- Env backend: `DATA_DIR`, `ADMIN_TOKEN`, `CORS_ORIGINS`, `AIRFLOW_URL`, `AIRFLOW_USER`, `AIRFLOW_PASSWORD` (dipakai untuk menukar JWT). Env frontend: `BACKEND_HOST`, `BACKEND_PORT`.
+- Secret diset dengan `gh secret set`, tidak pernah ditulis ke repo atau log.
+
+## Checklist
+- [ ] Dockerfile backend dan frontend dengan healthcheck
+- [ ] `deploy.yml`
+- [ ] Set secret repo (Docker Hub, webhook, token Coolify)
+- [ ] Provisioning Coolify dev, lalu prod
+- [ ] Konfigurasi volume data dan healthcheck Coolify
+- [ ] Dockerfile Airflow, service Airflow dan Postgres metadata di Coolify
+- [ ] Pastikan server punya ≥ 15 GB disk kosong dan akses keluar ke `zenodo.org`
+- [ ] Trigger DAG sekali (task `ingest` mengunduh 13 zip dari Zenodo) dan pastikan semua task hijau
+
+## Verifikasi & Acceptance
+- Push ke `dev` men-deploy hanya environment development; merge ke `main` men-deploy production.
+- Smoke test lulus pada kedua service.
+- Redeploy tidak menghapus data di volume.
+- Hasil run CI dan deploy yang nyata dicatat di plan ini; tidak ada klaim sebelum dijalankan.
+
+## Risiko & Pertanyaan Terbuka
+- Butuh server Coolify, akun Docker Hub, dan repo GitHub; ketersediaannya belum dikonfirmasi.
+- Bila proyek hanya perlu demo lokal, plan ini bisa ditunda dan diganti `docker-compose.yml` dari plan 001.
+- Airflow memakan memori cukup besar (kira-kira 2 GB atau lebih untuk webserver + scheduler); kapasitas server Coolify perlu dicek.
