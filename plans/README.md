@@ -22,12 +22,12 @@ Server pengembangan hanya ~6 GB RAM (±3 GB tersedia), jadi cakupan dipangkas:
 | Layer | Pilihan | Catatan |
 | :--- | :--- | :--- |
 | Processing | **PySpark** (mode lokal) + Parquet | sesuai proposal; silver dan tabel fitur tetap Parquet |
-| Database hasil | **PostgreSQL** (schema `gold`, `ml`, `ops`) | gold, metrik, prediksi, dan laporan; satu instance juga melayani metadata Airflow |
-| Orkestrasi | **Airflow 3.x** | DAG memanggil paket `pipeline`; metadata di PostgreSQL |
+| Database hasil | **PostgreSQL** (schema `gold`, `ml`, `ops`) | **online** (server terkelola); gold, metrik, prediksi, dan laporan. Diakses pipeline (tulis) dan API (baca-saja) lewat `DATABASE_URL` |
+| Orkestrasi | **Airflow 3.x** | DAG memanggil paket `pipeline`; metadata di PostgreSQL kontainer lokal |
 | Machine learning | scikit-learn (Linear Regression), XGBoost | dilatih dan dievaluasi di DAG `gfw_train`; hasil dimuat ke schema `ml` |
-| API | **FastAPI** berlapis (SQLAlchemy, psycopg) | read-only atas PostgreSQL dengan peran `dashboard_ro`; tanpa Spark dan library ML |
+| API | **FastAPI** berlapis (SQLAlchemy, psycopg) | read-only atas PostgreSQL online dengan peran `dashboard_ro`; tanpa Spark dan library ML |
 | Dashboard | **TanStack** (Vite, React, Router, Query, Table), Tailwind + shadcn/ui | AquaCast; SPA yang memanggil FastAPI |
-| Menjalankan | Docker, `docker-compose` lokal | branch `dev` / `main` |
+| Menjalankan | Docker, `docker-compose` lokal (Airflow, API, frontend, metadata Airflow); hasil di PostgreSQL online | branch `dev` / `main` |
 
 ## Index plan
 
@@ -72,11 +72,12 @@ Server pengembangan hanya ~6 GB RAM (±3 GB tersedia), jadi cakupan dipangkas:
 3. Data diunduh dari Zenodo record 14982712 (fleet monthly) oleh task `ingest` di Airflow. Publik, tanpa kredensial; md5 resmi dipakai untuk verifikasi. Salinan lokal sudah ada di `data/_download/`.
 4. **Mode hemat** (lihat di atas): Coolify dan CI/CD ditunda, testing minimal, 2 DAG, 2012–2016 untuk pengembangan.
 5. Dashboard tanpa login, read-only. Pipeline (Airflow, PySpark) berjalan lokal.
-6. **Hasil disimpan di PostgreSQL**; FastAPI membacanya (peran baca-saja) dan dashboard TanStack memanggil FastAPI. Silver, tabel fitur, dan artefak model tetap berkas (Parquet dan joblib).
+6. **Hasil disimpan di PostgreSQL online** (pipeline jalan lokal di Docker); FastAPI membacanya (peran baca-saja) dan dashboard TanStack memanggil FastAPI. Silver, tabel fitur, dan artefak model tetap berkas (Parquet dan joblib).
 
 ## Pertanyaan terbuka
 
 - Patch version Airflow 3.x dan library lain dipin saat implementasi.
 - Pembagian tahun train/validation/test dan perlakuan 2024 (plan 007) disepakati kelompok.
 - Memori Spark pada 2023–2024 belum diukur; run penuh baru dilakukan di akhir.
+- Penyedia, kuota penyimpanan, batas koneksi, dan allowlist IP PostgreSQL online belum ditentukan.
 - Ukuran tabel hasil di PostgreSQL (khususnya `ml.predictions_cell`) dan throughput JDBC belum diukur.

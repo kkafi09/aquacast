@@ -45,7 +45,7 @@
 </head>
 <body>
 
-<svg viewBox="0 0 728 520" role="img" aria-label="Arsitektur high-level: browser, dashboard TanStack memanggil FastAPI yang membaca PostgreSQL, Airflow dengan PySpark menulis ke PostgreSQL dan volume, Zenodo sebagai sumber; Coolify dan CI/CD ditunda">
+<svg viewBox="0 0 728 520" role="img" aria-label="Arsitektur high-level: browser, dashboard TanStack memanggil FastAPI yang membaca PostgreSQL, Airflow dengan PySpark menulis ke PostgreSQL online dan volume, Zenodo sebagai sumber; Coolify dan CI/CD ditunda">
   <defs>
     <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ah"/></marker>
     <marker id="ahh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ah hot"/></marker>
@@ -62,7 +62,7 @@
   </g>
 
   <rect class="frame" x="8" y="66" width="712" height="352" rx="12"/>
-  <text class="t-frame" x="364" y="84" text-anchor="middle">MESIN LOKAL · DOCKER COMPOSE</text>
+  <text class="t-frame" x="364" y="84" text-anchor="middle">DOCKER COMPOSE LOKAL</text>
 
   <g style="--c: var(--a-c5)">
     <rect class="app" x="24" y="100" width="220" height="80" rx="10"/>
@@ -80,7 +80,7 @@
   <g style="--c: var(--a-c3)">
     <rect class="app" x="470" y="100" width="240" height="180" rx="10"/>
     <text class="t-title" x="590" y="120" text-anchor="middle">Airflow 3.x</text>
-    <text class="t-sub" x="590" y="134" text-anchor="middle">LocalExecutor · 2 DAG</text>
+    <text class="t-sub" x="590" y="134" text-anchor="middle">LocalExecutor · 2 DAG · metadata PG lokal</text>
     <rect class="chip" x="482" y="146" width="216" height="22" rx="6"/><text class="t-sub" x="590" y="161" text-anchor="middle" style="fill:var(--a-fg)">api-server · scheduler · dag-processor</text>
     <rect class="chip" x="482" y="174" width="216" height="22" rx="6"/><text class="t-sub" x="590" y="189" text-anchor="middle" style="fill:var(--a-fg)">gfw_pipeline: unduh → silver → gold</text>
     <rect class="chip" x="482" y="202" width="216" height="22" rx="6"/><text class="t-sub" x="590" y="217" text-anchor="middle" style="fill:var(--a-fg)">gfw_train: fitur → model → prediksi</text>
@@ -90,11 +90,11 @@
   </g>
 
   <g style="--c: var(--a-c1)">
-    <rect class="app" x="250" y="290" width="240" height="108" rx="10"/>
-    <text class="t-title" x="370" y="310" text-anchor="middle">PostgreSQL</text>
-    <text class="t-sub" x="370" y="324" text-anchor="middle">satu instance, dua database</text>
+    <rect class="app" x="250" y="290" width="240" height="108" rx="10" stroke-dasharray="6 3"/>
+    <text class="t-title" x="370" y="310" text-anchor="middle">PostgreSQL · ONLINE</text>
+    <text class="t-sub" x="370" y="324" text-anchor="middle">server online (terkelola) · TLS</text>
     <rect class="chip" x="262" y="334" width="216" height="22" rx="6"/><text class="t-sub" x="370" y="349" text-anchor="middle" style="fill:var(--a-fg)">mancing: gold · ml · ops</text>
-    <rect class="chip" x="262" y="362" width="216" height="22" rx="6"/><text class="t-sub" x="370" y="377" text-anchor="middle" style="fill:var(--a-fg)">airflow: metadata</text>
+    <rect class="chip" x="262" y="362" width="216" height="22" rx="6"/><text class="t-sub" x="370" y="377" text-anchor="middle" style="fill:var(--a-fg)">di luar compose · DATABASE_URL</text>
   </g>
 
   <g>
@@ -131,8 +131,8 @@
   <tbody>
     <tr><td>Dashboard</td><td>TanStack (Vite, React, Router, Query, Table), Tailwind, shadcn/ui, MapLibre</td><td>AquaCast: antarmuka interaktif tanpa login; memanggil API</td></tr>
     <tr><td>API</td><td>FastAPI, SQLAlchemy, psycopg</td><td>Read-only atas PostgreSQL (peran baca-saja); kontrak OpenAPI</td></tr>
-    <tr><td>Database hasil</td><td>PostgreSQL (schema <code>gold</code>, <code>ml</code>, <code>ops</code>)</td><td>Agregat gold, metrik dan prediksi model, laporan kualitas; swap schema atomik</td></tr>
-    <tr><td>Orkestrasi</td><td>Airflow 3.x (LocalExecutor); metadata di PostgreSQL</td><td>Dua DAG: <code>gfw_pipeline</code> dan <code>gfw_train</code>, dipicu manual</td></tr>
+    <tr><td>Database hasil</td><td>PostgreSQL online (schema <code>gold</code>, <code>ml</code>, <code>ops</code>)</td><td>Agregat gold, metrik dan prediksi model, laporan kualitas; swap schema atomik</td></tr>
+    <tr><td>Orkestrasi</td><td>Airflow 3.x (LocalExecutor); metadata di PostgreSQL kontainer lokal</td><td>Dua DAG: <code>gfw_pipeline</code> dan <code>gfw_train</code>, dipicu manual</td></tr>
     <tr><td>Processing</td><td>PySpark (mode lokal, JDK 17), paket Python <code>pipeline</code></td><td>Unduh, silver, gold, kualitas data, fitur; tulis ke PostgreSQL lewat JDBC atau COPY</td></tr>
     <tr><td>Machine learning</td><td>scikit-learn (Linear Regression), XGBoost</td><td>Latih dan evaluasi di Airflow; hasil dimuat ke schema <code>ml</code></td></tr>
     <tr><td>Berkas data</td><td>Parquet (zstd) dan artefak model di volume Docker</td><td>Raw sementara, silver, <code>effort_cell_month</code>, fitur; hanya dipakai Airflow</td></tr>

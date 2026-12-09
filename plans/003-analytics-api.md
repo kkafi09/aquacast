@@ -29,7 +29,7 @@ backend/app/modules/
 └── meta/          # daftar flag, geartype, rentang tahun
 ```
 
-Koneksi memakai peran `dashboard_ro` (hanya `SELECT`) lewat `DATABASE_URL`.
+Koneksi ke **PostgreSQL online** memakai peran `dashboard_ro` (hanya `SELECT`) lewat `DATABASE_URL` (TLS, dari env; tidak pernah di-commit). Pool kecil dengan `pool_pre_ping` dan timeout karena koneksi lewat internet dan batas koneksi penyedia.
 
 ## Endpoint (v1)
 
@@ -77,5 +77,6 @@ Filter bersama: `year_from`, `year_to`, `flag`, `geartype`. Endpoint `prediction
 
 ## Risiko & Pertanyaan Terbuka
 - Ukuran respons peta bisa besar; perlu batas sel dan bounding box dari klien.
+- Latensi mencakup round-trip ke database online; query harus sedikit dan teragregasi. API dan frontend untuk sekarang berjalan lokal (compose) dan menyambung ke database online; lokasi hosting API ditentukan kemudian (plan 005).
 - Latensi bergantung pada indeks dan ukuran tabel di PostgreSQL yang belum diukur.
 - Skema PostgreSQL menjadi kontrak bersama pipeline dan API; perubahan skema harus mengubah DDL di `pipeline/sql/` dan repository.

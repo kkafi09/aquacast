@@ -85,7 +85,7 @@ build_features ─► train (dipetakan per model) ─► evaluate ─► select_
 
 ## Risiko & Pertanyaan Terbuka
 - Mapped task group di Airflow 3 belum dicoba di instalasi nyata; bila bermasalah, fallback ke satu task per tahun dalam loop biasa.
-- PostgreSQL wajib (metadata Airflow dan hasil analitik, dua database dalam satu instance); RAM-nya dibatasi. Penulisan Spark → PostgreSQL lewat JDBC butuh JAR driver di image Airflow dan throughput-nya diukur; `COPY` dipakai untuk tabel besar.
+- Hasil analitik di PostgreSQL online; metadata Airflow di PostgreSQL lokal (kontainer) yang RAM-nya dibatasi. Penulisan Spark → PostgreSQL online lewat JDBC butuh JAR driver di image Airflow dan throughput lewat internet diukur; `COPY` dipakai untuk tabel besar. Task pemuatan perlu retry dan idempoten (schema staging dibuang dan dibuat ulang); bila koneksi putus, schema `gold` lama tetap dipakai.
 - Gold dari tahun parsial (mode 2012–2016) bisa menyesatkan; dashboard menampilkan banner rentang tahun yang tersedia.
 - Pool `heavy` 1 slot membuat silver berurutan, jadi run penuh 13 tahun memakan waktu lebih lama; diukur dan dicatat setelah dijalankan.
 - Library ML (scikit-learn, XGBoost) menambah ukuran image Airflow; versi dipin saat implementasi.

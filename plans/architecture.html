@@ -136,7 +136,7 @@
   <div class="link"><svg viewBox="0 0 14 18"><path d="M7 0v14M2 10l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><em>fungsi Python (PySpark, sklearn, XGBoost)</em></div>
 
   <section class="layer" style="--c: var(--a-c2)">
-    <h2>3 · Penyimpanan <span>PostgreSQL (hasil) · volume <code>data/</code> (berkas)</span></h2>
+    <h2>3 · Penyimpanan <span>PostgreSQL online (hasil) · volume <code>data/</code> (berkas)</span></h2>
     <div class="row r4">
       <div class="box"><b>raw · silver</b><small>CSV sementara; Parquet zstd dipartisi <code>year/month</code>, plus fitur dan model</small></div>
       <div class="box"><b>gold: effort_cell_month</b><small>Parquet; tabel sel 0,1° × bulan untuk fitur ML</small></div>
@@ -177,7 +177,7 @@
   <section class="layer" style="--c: var(--a-muted)">
     <h2>6 · Menjalankan <span>mode hemat</span></h2>
     <div class="row r3">
-      <div class="box"><b>airflow</b><small>metadata di PostgreSQL (database airflow)</small></div>
+      <div class="box"><b>airflow</b><small>metadata di PostgreSQL kontainer lokal</small></div>
       <div class="box"><b>backend · frontend</b><small>FastAPI :8000 · TanStack lewat nginx</small></div>
       <div class="box"><b>volume data/</b><small>hanya dipakai Airflow</small></div>
     </div>

@@ -36,7 +36,7 @@ Nama aplikasi: **AquaCast** (Aquatic Activity Forecasting). Footer dan halaman `
 Gold dari tahun parsial (mode pengembangan 2012–2016) menampilkan rentang tahun yang tersedia di banner.
 
 ### Menjalankan
-- Pengembangan: `bun run dev` dengan proxy `/api` ke backend. Lokal: `docker-compose` (multi-stage Bun build → `nginx:alpine`, `try_files` untuk SPA, proxy `/api/` lewat `BACKEND_HOST` dan `BACKEND_PORT`).
+- Pengembangan: `bun run dev` dengan proxy `/api` ke backend. Frontend tidak menyentuh database; hanya memanggil API. Lokal: `docker-compose` (multi-stage Bun build → `nginx:alpine`, `try_files` untuk SPA, proxy `/api/` lewat `BACKEND_HOST` dan `BACKEND_PORT`).
 
 ## Checklist
 - [ ] Scaffold `frontend/`, Tailwind, shadcn, font

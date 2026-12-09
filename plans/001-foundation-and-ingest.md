@@ -28,7 +28,7 @@ mancing/
 │   └── Dockerfile            # Airflow 3 + JDK 17 + PySpark + paket pipeline
 ├── backend/                  # FastAPI, lihat plan 003
 ├── frontend/                 # TanStack, lihat plan 004
-├── docker-compose.yml        # lokal: postgres, airflow, backend, frontend
+├── docker-compose.yml        # lokal: postgres-airflow (metadata), airflow, backend, frontend; DB hasil di PostgreSQL online
 ├── data/                     # gitignored; raw/ silver/ gold/effort_cell_month/ models/ (hasil serving ada di PostgreSQL)
 ├── plans/
 └── AGENTS.md
@@ -63,7 +63,7 @@ Zip 2012 diunduh dan diperiksa:
 - [ ] Inisialisasi git, branch `dev` dan `main`
 - [ ] Scaffold `pipeline/` dengan `uv init`, PySpark, pydantic-settings (PySpark dan JDK hanya di image Airflow; image backend dan frontend tidak memuat Spark)
 - [ ] Konfigurasi ruff (pytest hanya untuk tes di plan 007)
-- [ ] `docker-compose.yml` lokal: PostgreSQL (database `airflow` dan `mancing`), Airflow, backend, frontend; volume `data/` hanya untuk Airflow
+- [ ] `docker-compose.yml` lokal: PostgreSQL lokal khusus metadata Airflow, Airflow, backend, frontend; volume `data/` hanya untuk Airflow. Database hasil (`mancing`) berada di PostgreSQL online dan diakses lewat `DATABASE_URL` di `.env` (gitignored, `sslmode=require`); sediakan `.env.example`
 - [ ] `pipeline/sql/`: DDL schema `gold`, `ml`, `ops`, peran `pipeline_writer` dan `dashboard_ro`, dijalankan saat bootstrap
 - [ ] `pipeline/zenodo.py`: baca metadata record, unduh resumable dengan retry, verifikasi md5
 - [ ] Implement `pipeline/ingest.py` (unduh, verifikasi, ekstrak, cek skema) dan CLI `python -m pipeline ingest [--year YYYY]`

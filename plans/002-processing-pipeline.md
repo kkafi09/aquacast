@@ -41,7 +41,7 @@ Tabel gold dibuat dengan Spark. Lima tabel pertama ditulis ke **PostgreSQL** (sc
 - `geartype` bersifat hierarkis (mis. `seiners` ⊃ `purse_seines` ⊃ `tuna_purse_seines`); tiap baris sudah satu kelas, jadi penjumlahan aman, tetapi gold menyertakan kolom `geartype_parent` untuk pengelompokan.
 
 ### Penyimpanan hasil (PostgreSQL)
-Satu instance PostgreSQL melayani dua database: `airflow` (metadata Airflow) dan `mancing` (hasil analitik).
+Hasil analitik disimpan di **PostgreSQL online** (server terkelola di luar mesin lokal), database `mancing`. Metadata Airflow tidak ikut ke sana: ia memakai PostgreSQL kecil di kontainer lokal, karena scheduler sering membaca dan menulis dan akan lambat serta rapuh bila lewat internet. Pipeline, API, dan frontend semua tersambung ke database online lewat `DATABASE_URL` (TLS, `sslmode=require`).
 
 | Schema | Isi |
 | :--- | :--- |
@@ -49,12 +49,13 @@ Satu instance PostgreSQL melayani dua database: `airflow` (metadata Airflow) dan
 | `ml` | `model_runs`, `model_metrics`, `feature_importance`, `predictions_series`, `predictions_cell` (plan 007) |
 | `ops` | `data_version`, `profile`, `quality_report`, `run_summary` |
 
+- Kredensial hanya lewat env (`.env`, gitignored); tiga peran terpisah: pemilik/migrasi (DDL), `pipeline_writer` (menulis), `dashboard_ro` (hanya `SELECT`, dipakai API). IP mesin lokal dan host API perlu masuk allowlist penyedia.
 - DDL (tabel, indeks, peran) disimpan sebagai berkas SQL di `pipeline/sql/` dan dijalankan saat bootstrap; peran `pipeline_writer` (menulis) dan `dashboard_ro` (hanya `SELECT`).
-- **Pemuatan:** tabel gold kecil ditulis Spark lewat JDBC ke schema staging `gold_next` (JAR driver PostgreSQL ada di image Airflow); tabel besar (prediksi) dimuat dengan `COPY` dari pandas/psycopg karena jauh lebih cepat daripada JDBC. Indeks dibuat setelah pemuatan, lalu `ANALYZE`.
+- **Pemuatan:** tabel gold kecil ditulis Spark lewat JDBC ke schema staging `gold_next` (JAR driver PostgreSQL ada di image Airflow); tabel besar (prediksi) dimuat dengan `COPY` dari pandas/psycopg karena jauh lebih cepat daripada JDBC. Karena koneksi lewat internet, unggahan dilakukan per batch dengan retry; pemuatan yang gagal hanya membuang schema staging dan tidak menyentuh `gold`/`ml` yang aktif. Indeks dibuat setelah pemuatan, lalu `ANALYZE`.
 - **Swap atomik:** dalam satu transaksi `ALTER SCHEMA gold RENAME TO gold_old; ALTER SCHEMA gold_next RENAME TO gold; DROP SCHEMA gold_old CASCADE` dan satu baris baru di `ops.data_version`. Dashboard tidak pernah melihat tabel setengah jadi.
 - API memakai `ops.data_version` sebagai kunci cache.
 - Indeks utama: `gold.effort_grid (year, geartype)` dan `(cell_lat, cell_lon)`, `ml.predictions_cell (month, lat, lon)`.
-- `effort_cell_month` tidak masuk PostgreSQL karena ukurannya (puluhan juta baris pada data penuh, belum diukur) tidak sepadan dengan RAM server; yang masuk hanya agregat dan prediksi.
+- `effort_cell_month` tidak masuk PostgreSQL karena ukurannya (puluhan juta baris pada data penuh, belum diukur) tidak sepadan dengan RAM server dan kuota penyimpanan database online; yang masuk hanya agregat dan prediksi.
 
 ### Konfigurasi Spark (server RAM ~6 GB)
 - Mode `local[N]` (`SPARK_LOCAL_CORES`, default 2), satu `SparkSession` per task Airflow, dibuat oleh `shared/spark.py` dengan konfigurasi dari env.
@@ -86,6 +87,6 @@ Satu instance PostgreSQL melayani dua database: `airflow` (metadata Airflow) dan
 - Skema antar tahun mungkin berbeda; bila ya, tambahkan lapisan normalisasi nama kolom.
 - Spark mode lokal pada server dengan RAM ~6 GB (±3 GB tersedia saat Airflow jalan) ketat; mitigasi: pemrosesan per tahun, `SPARK_DRIVER_MEMORY`, `spark.sql.shuffle.partitions` kecil, pengembangan pada 2012–2016, tanpa `collect()` ke driver. Batas aman diukur pada 2023–2024 dan dicatat di plan ini.
 - JVM dan Spark menambah overhead startup per task; untuk data sekecil ini mode lokal sudah cukup, cluster Spark tidak diperlukan.
-- PostgreSQL menambah beban RAM; `shared_buffers` dan `work_mem` dibatasi (mis. 256 MB dan 16 MB) dan diukur. Executor Airflow: `LocalExecutor`, cukup untuk satu mesin.
-- Throughput JDBC dari Spark ke PostgreSQL terbatas; `numPartitions` kecil dan `batchsize` besar, dan bila lambat untuk tabel besar beralih ke `COPY`.
+- PostgreSQL metadata Airflow (lokal) menambah beban RAM; `shared_buffers` dan `work_mem` dibatasi (mis. 128 MB dan 8 MB) dan diukur. Database hasil ada di server online, jadi tidak memakai RAM lokal. Executor Airflow: `LocalExecutor`, cukup untuk satu mesin.
+- Bandwidth dan latensi ke PostgreSQL online, kuota penyimpanan, dan batas koneksi penyedia belum diketahui. Throughput JDBC dari Spark ke PostgreSQL terbatas; `numPartitions` kecil dan `batchsize` besar, dan bila lambat untuk tabel besar beralih ke `COPY`.
 - Airflow **3.x** (keputusan pengguna). Patch version dipin saat implementasi dan dicatat di plan ini. Konsekuensi: REST API v2 dengan autentikasi token JWT (bukan basic auth seperti 2.x), UI lewat `api-server`, DAG ditulis dengan `airflow.sdk`, dan task tidak boleh mengakses metadata DB langsung.
