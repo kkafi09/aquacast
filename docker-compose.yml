@@ -1,0 +1,88 @@
+x-airflow: &airflow
+  build:
+    context: .
+    dockerfile: airflow/Dockerfile
+    args:
+      AIRFLOW_UID: ${AIRFLOW_UID:-50000}
+  image: mancing-airflow
+  user: "${AIRFLOW_UID:-50000}:0"
+  env_file: .env
+  environment:
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: ${AIRFLOW_DB_URL}
+    AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY:-}
+    AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_API_SECRET}
+    AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "true"
+    DATA_DIR: /data
+    PYTHONUNBUFFERED: "1"
+  volumes:
+    - ./data:/data
+    - ./airflow/dags:/opt/airflow/dags
+    - ./airflow/entrypoint.sh:/opt/airflow/entrypoint.sh:ro
+    - ./pipeline:/opt/pipeline
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  # lokal memuat database airflow dan mancing; saat hasil dipindah online, hanya airflow yang tersisa di sini
+  postgres:
+    image: postgres:16-alpine
+    env_file: .env
+    command: >
+      postgres -c shared_buffers=128MB -c work_mem=8MB -c max_connections=60
+      -c maintenance_work_mem=64MB -c effective_cache_size=256MB
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  airflow:
+    <<: *airflow
+    entrypoint: ["/opt/airflow/entrypoint.sh"]
+    command: []
+    ports:
+      - "127.0.0.1:${AIRFLOW_PORT:-8080}:8080"
+    mem_limit: 3g
+    restart: unless-stopped
+
+  # perintah sekali jalan: docker compose run --rm pipeline <stage>
+  pipeline:
+    <<: *airflow
+    profiles: ["tools"]
+    entrypoint: ["python", "-m", "pipeline"]
+
+  backend:
+    build: ./backend
+    env_file: .env
+    environment:
+      DATABASE_URL: ${API_DATABASE_URL}
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 256m
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    environment:
+      BACKEND_HOST: backend
+      BACKEND_PORT: "8000"
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-3000}:80"
+    depends_on:
+      - backend
+    mem_limit: 64m
+    restart: unless-stopped
+
+volumes:
+  pgdata:
