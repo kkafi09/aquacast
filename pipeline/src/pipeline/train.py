@@ -84,15 +84,17 @@ def sample_train(run_id: str, split: Split, sample_rows: int) -> pd.DataFrame:
     return out
 
 
+_LOG_IDX = [FEATURES.index(c) for c in LOG_FEATURES]
+
+
+def _log_features(X):
+    X = np.array(X, dtype=np.float64, copy=True)
+    X[:, _LOG_IDX] = np.log1p(np.clip(X[:, _LOG_IDX], 0, None))
+    return X
+
+
 def _lr_pipeline():
-    idx = [FEATURES.index(c) for c in LOG_FEATURES]
-
-    def tf(X):
-        X = np.array(X, dtype=np.float64, copy=True)
-        X[:, idx] = np.log1p(np.clip(X[:, idx], 0, None))
-        return X
-
-    return make_pipeline(FunctionTransformer(tf, validate=False), StandardScaler(), LinearRegression())
+    return make_pipeline(FunctionTransformer(_log_features, validate=False), StandardScaler(), LinearRegression())
 
 
 def _xgb(params: dict, n_jobs: int = 2):
@@ -290,15 +292,15 @@ def select_best(run_id: str) -> dict:
     metrics = json.loads((_model_dir(run_id) / "metrics.json").read_text())
     cands = [
         m for m in metrics
-        if not m["is_baseline"] and m["split"] == "val" and m["scope"] == "overall" and m.get("mae_log") is not None
+        if not m["is_baseline"] and m["split"] == "val" and m["scope"] == "overall" and m.get("mae") is not None
     ]
     if not cands:
         raise RuntimeError("tidak ada metrik validation untuk memilih model")
-    best = min(cands, key=lambda m: m["mae_log"])
+    best = min(cands, key=lambda m: m["mae"])
     cfg = {
         "run_id": run_id,
         "selected_model": best["model"],
-        "selection_metric": "val mae_log (overall)",
+        "selection_metric": "val mae (overall, skala asli)",
         "split": json.loads(json.dumps(_split(run_id).__dict__)),
         "params": _params(run_id),
         "seed": SEED,
@@ -308,7 +310,7 @@ def select_best(run_id: str) -> dict:
         "meta": json.loads((_features_dir(run_id) / "meta.json").read_text()),
     }
     (_model_dir(run_id) / "config.json").write_text(json.dumps(cfg, indent=2))
-    return {"run_id": run_id, "selected_model": best["model"], "val_mae_log": best["mae_log"]}
+    return {"run_id": run_id, "selected_model": best["model"], "val_mae": best["mae"]}
 
 
 def _cell_rows(run_id: str, model_name: str, models: dict, split: Split):

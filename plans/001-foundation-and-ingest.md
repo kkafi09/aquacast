@@ -1,6 +1,6 @@
 # 001 — Foundation & Ingest
 
-**Status:** Pending Review
+**Status:** Implemented (subset 2012–2016 diuji)
 
 ## Konteks & Tujuan
 Menyiapkan monorepo, tooling Python, dan tahap ingest yang mengekstrak 13 zip menjadi data raw yang bisa diproses.
@@ -88,3 +88,11 @@ Zip 2012 diunduh dan diperiksa:
 - Lisensi CC BY-NC 4.0: hanya penggunaan non-komersial dan wajib sitasi (Global Fishing Watch. 2025. Global AIS-based Apparent Fishing Effort Dataset, Version 3.0. https://doi.org/10.5281/zenodo.14982712). Cantumkan di dashboard dan README.
 - PySpark butuh JDK (17) di image Airflow dan memulai JVM di setiap task (beberapa detik); versi `pyspark` dan JDK dipin saat implementasi.
 - Versi record bisa berubah bila GFW merilis versi baru; ingest memakai record ID yang dipin dan mencatat versinya di manifest.
+
+## Catatan implementasi
+- Dijalankan dan diuji untuk 2012–2016: ingest dua kali (kedua kali dilewati), unduhan memakai salinan `data/_download` bila md5 cocok. `KEEP_ZIP=true` mempertahankan zip setelah ekstrak.
+- Image Airflow memakai **JDK 21** (image dasar Debian 13 tidak menyediakan JDK 17; Spark 4.0 mendukung 21), **Airflow 3.4.0**, **PySpark 4.0.5**. Versi library lain dipin lewat `pipeline/pyproject.toml`.
+- Compose lokal sementara memakai satu PostgreSQL (database `airflow` dan `mancing`, port host 5433 karena 5432 terpakai). Pemindahan hasil ke PostgreSQL online cukup mengganti `DATABASE_ADMIN_URL`, `DATABASE_URL`, dan `API_DATABASE_URL` di `.env`, lalu menjalankan `docker compose run --rm pipeline db-init`.
+- UID di image disamakan dengan pemilik `data/` (`AIRFLOW_UID`) dan ditambahkan entri passwd, karena Spark (Hadoop) gagal login tanpa nama pengguna.
+- Airflow berjalan sebagai satu kontainer `airflow standalone` (api-server, scheduler, dag-processor, triggerer sekaligus), bukan kontainer terpisah, untuk menghemat RAM.
+- Belum diuji: 2024 (zip terbesar, 837 MB CSV), unduhan terputus dan zip korup (hanya jalur kode).

@@ -1,6 +1,6 @@
 # 007 — Machine Learning: Prediksi Fishing Effort Bulan Berikutnya
 
-**Status:** Pending Review
+**Status:** Implemented (subset 2012–2016 diuji)
 **Bergantung pada:** 002 (tabel `effort_cell_month`), 006 (DAG `gfw_train`)
 
 ## Konteks & Tujuan
@@ -101,3 +101,11 @@ DAG 2 `gfw_train` didefinisikan di [plan 006](006-airflow-dags.md): `build_featu
 - **Sampel train** bisa menurunkan performa dibanding data penuh; ukuran sampel dicatat dan diuji sensitivitasnya.
 - **XGBoost** perlu dipasang di image Airflow (dan memerlukan `libgomp`); versi dipin saat implementasi.
 - Hipotesis metodologis di proposal ("histori memprediksi bulan berikutnya") **belum dikonfirmasi**; hasil bisa saja menunjukkan baseline naif sulit dikalahkan, dan itu adalah temuan yang sah.
+
+## Catatan implementasi
+- Uji dev memakai pembagian target train ≤ 2014, validation 2015, test 2016 (`gfw_train` params), 864.648 sel aktif, sampel train 2 juta baris, 20.000 sel dipublikasikan (`ml.predictions_cell` 260.000 baris: test 240.000 + forecast 20.000).
+- Hasil validation (MAE skala asli / R²): XGBoost 2,385 / 0,338, naif 2,975 / 0,196, musiman naif 2,950 / 0,318, rata-rata bergerak 3,151 / 0,252; Linear Regression 3,048 / −8,35. Pada test 2016: XGBoost MAE 2,805 / R² 0,329 vs musiman naif 3,364 / 0,263. Linear Regression pada skala asli meledak (R² −743 pada test) karena `expm1` dari prediksi log yang berekstrapolasi tren; pada skala log ia kompetitif (MAE log 0,299). Angka ini dari run dev kecil, bukan hasil akhir.
+- Model dipilih dari **MAE validation pada skala asli** (konsisten dengan metrik proposal), tercatat di `config.json`.
+- Tes anti-kebocoran `pipeline/tests/test_leakage.py` lulus (mengubah data bulan ≥ t+1 tidak mengubah fitur baris ≤ t); dijalankan di kontainer karena butuh Java.
+- `evaluate` lambat: 856 detik untuk 864 ribu sel × 36 bulan dengan loop pandas per batch; akan jauh lebih lama pada 2012–2024 dan perlu dioptimalkan atau disampel sebelum run penuh.
+- Belum dijalankan: data penuh 2012–2024 dan pembagian akhir 2012–2020 / 2021–2022 / 2023 (nilai default DAG), serta Random Forest (ditunda).

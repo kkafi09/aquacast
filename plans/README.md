@@ -1,6 +1,6 @@
 # Plans: Mancing (AquaCast, GFW Fleet Monthly)
 
-Status keseluruhan: **Pending Approval, mode hemat**. Belum ada kode aplikasi.
+Status keseluruhan: **Diimplementasi dan diuji pada subset 2012–2016** (mode hemat). Run penuh 2012–2024 dan PostgreSQL online belum dikerjakan.
 
 Dataset: Global Fishing Watch "Global AIS-based Apparent Fishing Effort Dataset" v3.0, `fleet-monthly-10-v3` (sel 0,1°), 13 zip (2012–2024), ~1,1 GB terkompresi. Sumber: [Zenodo 14982712](https://zenodo.org/records/14982712). Lisensi CC BY-NC 4.0; sitasi wajib: Global Fishing Watch. 2025. Global AIS-based Apparent Fishing Effort Dataset, Version 3.0. https://doi.org/10.5281/zenodo.14982712. Data 2024 berstatus provisional.
 Skema: `date, year, month, cell_ll_lat, cell_ll_lon, flag, geartype, hours, fishing_hours, mmsi_present`.
@@ -81,3 +81,12 @@ Server pengembangan hanya ~6 GB RAM (±3 GB tersedia), jadi cakupan dipangkas:
 - Memori Spark pada 2023–2024 belum diukur; run penuh baru dilakukan di akhir.
 - Penyedia, kuota penyimpanan, batas koneksi, dan allowlist IP PostgreSQL online belum ditentukan.
 - Ukuran tabel hasil di PostgreSQL (khususnya `ml.predictions_cell`) dan throughput JDBC belum diukur.
+
+## Status implementasi
+| Plan | Status |
+| :--- | :--- |
+| 001, 002, 006, 007 | diimplementasi, diuji end-to-end lewat Airflow pada 2012–2016 |
+| 003 (FastAPI), 004 (TanStack) | diimplementasi, diuji terhadap data nyata 2012–2016 di PostgreSQL lokal |
+| 005 | ditunda |
+
+Menjalankan: salin `.env.example` ke `.env`, `docker compose up -d postgres airflow backend frontend`, `docker compose run --rm pipeline db-init`, lalu picu DAG dari UI Airflow (http://localhost:8080). Dashboard di http://localhost:3000.

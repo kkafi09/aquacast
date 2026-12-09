@@ -1,6 +1,6 @@
 # 002 — Processing Pipeline (Silver / Gold)
 
-**Status:** Pending Review
+**Status:** Implemented (subset 2012–2016 diuji)
 **Bergantung pada:** 001
 
 ## Konteks & Tujuan
@@ -90,3 +90,11 @@ Hasil analitik disimpan di **PostgreSQL online** (server terkelola di luar mesin
 - PostgreSQL metadata Airflow (lokal) menambah beban RAM; `shared_buffers` dan `work_mem` dibatasi (mis. 128 MB dan 8 MB) dan diukur. Database hasil ada di server online, jadi tidak memakai RAM lokal. Executor Airflow: `LocalExecutor`, cukup untuk satu mesin.
 - Bandwidth dan latensi ke PostgreSQL online, kuota penyimpanan, dan batas koneksi penyedia belum diketahui. Throughput JDBC dari Spark ke PostgreSQL terbatas; `numPartitions` kecil dan `batchsize` besar, dan bila lambat untuk tabel besar beralih ke `COPY`.
 - Airflow **3.x** (keputusan pengguna). Patch version dipin saat implementasi dan dicatat di plan ini. Konsekuensi: REST API v2 dengan autentikasi token JWT (bukan basic auth seperti 2.x), UI lewat `api-server`, DAG ditulis dengan `airflow.sdk`, dan task tidak boleh mengakses metadata DB langsung.
+
+## Catatan implementasi
+- Hasil run 2012–2016 (`SPARK_DRIVER_MEMORY` 1–2g, 2 core): silver 2012 = 2.167.311 baris, 2015 = 5.551.724, 2016 = 7.550.756; tidak ada baris ditolak; silver + rejected = raw. Waktu silver sekitar 1 menit (2012) sampai 2–3 menit (2016) per tahun.
+- Tabel gold di PostgreSQL (2012–2016): `effort_monthly` 26.930 baris, `effort_grid` 327.371, `effort_flag_yearly` 765, `seasonality_monthly` 60, `anomaly_monthly` 60. Rekonsiliasi `fishing_hours` silver = gold lulus untuk semua tabel dan tahun.
+- `quality_gate` membandingkan jumlah `fishing_hours` dan `hours` serta daftar tahun; swap atomik mencatat baris di `ops.data_version`.
+- Skor anomali memakai z-score terhadap rata-rata bulan yang sama lintas tahun; dengan 5 tahun dan tren cakupan AIS yang naik, hasilnya hanya indikatif.
+- Hierarki geartype: `seiners` (purse/tuna/other purse, other seines) dan `fixed_gear` (set gillnets, set longlines, pots and traps) dipetakan di `shared/schema.py`; selebihnya induknya dirinya sendiri.
+- Belum diukur: memori untuk 2023–2024 dan throughput ke PostgreSQL online.

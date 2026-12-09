@@ -1,6 +1,6 @@
 # 006 — Airflow DAGs
 
-**Status:** Pending Review
+**Status:** Implemented (subset 2012–2016 diuji)
 **Bergantung pada:** 001 (ingest), 002 (fungsi silver dan gold)
 
 ## Konteks & Tujuan
@@ -89,3 +89,11 @@ build_features ─► train (dipetakan per model) ─► evaluate ─► select_
 - Gold dari tahun parsial (mode 2012–2016) bisa menyesatkan; dashboard menampilkan banner rentang tahun yang tersedia.
 - Pool `heavy` 1 slot membuat silver berurutan, jadi run penuh 13 tahun memakan waktu lebih lama; diukur dan dicatat setelah dijalankan.
 - Library ML (scikit-learn, XGBoost) menambah ukuran image Airflow; versi dipin saat implementasi.
+
+## Catatan implementasi
+- DAG `gfw_pipeline` dan `gfw_train` ada di `airflow/dags/`. Keduanya tanpa import error; pool `heavy` (1) dan `zenodo_download` (2) dibuat oleh `airflow/entrypoint.sh`.
+- `gfw_pipeline` dijalankan dengan `years=[2012,2013]` (mapped task group, semua tahap sukses, `ops.run_summary` terisi). Run ulang dilewati karena md5 sama.
+- `gfw_train` dijalankan end-to-end (fitur, dua model, evaluasi, pilih model, publish) dengan pembagian 2014/2015/2016 dan `sample_rows=2.000.000`.
+- Spark di dalam kontainer Airflow dengan `SPARK_DRIVER_MEMORY=2g` di-kill (OOM) saat `build_features`; dengan 1200m berhasil. Batas kontainer Airflow 3 GB.
+- `run_id` Airflow disanitasi (karakter selain `A-Za-z0-9_.-` diganti `_`) sebelum dipakai sebagai nama direktori. `start_at=gold` mengosongkan pemetaan per tahun dan `quality_report` berjalan lenient.
+- Belum diuji: mematikan satu tahun secara sengaja (zip rusak), run penuh 2012–2024.
