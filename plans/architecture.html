@@ -100,7 +100,7 @@
 
   <section class="layer" style="--c: var(--a-c3)">
     <h2>2 · Orkestrasi <span>Airflow 3.x · LocalExecutor · Postgres (metadata)</span></h2>
-    <div class="row r3">
+    <div class="row r2">
       <div class="box">
         <b>DAG 1 · gfw_ingest_silver</b>
         <small>manual / REST API · param <code>years</code> <code>force</code> <code>keep_raw</code></small>
@@ -124,7 +124,18 @@
         <small style="margin-top:6px">swap atomik, cache dibersihkan</small>
       </div>
       <div class="box">
-        <b>DAG 3 · gfw_release_check</b>
+        <b>DAG 3 · gfw_train</b>
+        <small>terpicu asset <code>gold_ready</code></small>
+        <div class="flow" style="margin-top:6px">
+          <span class="step">features</span><span class="arrow">›</span>
+          <span class="step">train</span><span class="arrow">›</span>
+          <span class="step">evaluate</span><span class="arrow">›</span>
+          <span class="step">publish</span>
+        </div>
+        <small style="margin-top:6px">LR · RF · XGBoost, prediksi bulan berikutnya</small>
+      </div>
+      <div class="box">
+        <b>DAG 4 · gfw_release_check</b>
         <small>mingguan</small>
         <div class="flow" style="margin-top:6px">
           <span class="step">cek versi Zenodo</span>
@@ -135,6 +146,7 @@
     <div class="tags">
       <span class="tag">pool zenodo_download · 2</span>
       <span class="tag">pool duckdb_heavy · 2</span>
+      <span class="tag">pool ml_heavy · 1</span>
       <span class="tag">DAG tipis, logika di app.pipeline</span>
     </div>
   </section>
@@ -147,7 +159,7 @@
       <div class="box"><b>raw</b><small>CSV hasil ekstrak, dihapus setelah silver</small></div>
       <div class="box"><b>silver</b><small>Parquet zstd, partisi <code>year/month</code>, baris ditolak dipisah</small></div>
       <div class="box"><b>gold</b><small>agregat: bulanan, grid 1°, flag per tahun</small></div>
-      <div class="box"><b>_reports</b><small>profil, kualitas, rilis (JSON, MD)</small></div>
+      <div class="box"><b>_reports</b><small>profil, kualitas, rilis; models: artefak, prediksi</small></div>
     </div>
     <div class="flow"><span class="step">raw</span><span class="arrow">›</span><span class="step">silver</span><span class="arrow">›</span><span class="step">gold</span><span class="arrow">· idempoten per tahun</span></div>
   </section>
@@ -168,7 +180,7 @@
     </div>
     <div class="tags">
       <span class="tag">/api/overview</span><span class="tag">/trends</span><span class="tag">/flags</span>
-      <span class="tag">/gears</span><span class="tag">/map</span><span class="tag">/meta</span><span class="tag">/pipeline/report</span>
+      <span class="tag">/gears</span><span class="tag">/map</span><span class="tag">/meta</span><span class="tag">/predictions</span><span class="tag">/pipeline/report</span>
       <span class="tag">/internal/cache/clear · token admin</span>
     </div>
   </section>
@@ -176,15 +188,15 @@
   <div class="link"><svg viewBox="0 0 14 18"><path d="M7 0v14M2 10l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><em>JSON · OpenAPI → tipe TypeScript</em></div>
 
   <section class="layer" style="--c: var(--a-c5)">
-    <h2>5 · Dashboard <span>TanStack SPA · publik, tanpa login</span></h2>
+    <h2>5 · Dashboard AquaCast <span>TanStack SPA · publik, tanpa login</span></h2>
     <div class="row r3">
       <div class="box"><b>Router + Query</b><small>filter di URL, cache fetch</small></div>
-      <div class="box"><b>Table + Chart</b><small>ranking negara, tren, distribusi</small></div>
+      <div class="box"><b>Table + Chart</b><small>tren, musiman, aktual vs prediksi, metrik model</small></div>
       <div class="box"><b>Peta panas</b><small>MapLibre, grid 1°</small></div>
     </div>
     <div class="tags">
       <span class="tag">/ KPI</span><span class="tag">/tren</span><span class="tag">/negara</span>
-      <span class="tag">/peta</span><span class="tag">/pipeline</span>
+      <span class="tag">/peta</span><span class="tag">/prediksi</span><span class="tag">/model</span><span class="tag">/pipeline</span>
       <span class="tag">shadcn/ui · Plus Jakarta Sans</span>
     </div>
   </section>

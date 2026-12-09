@@ -142,7 +142,7 @@
   <div class="steps s5">
     <div class="step"><span class="n">1 · build_gold</span><b>Agregasi</b>
       <small>DuckDB atas seluruh silver. Tulis ke direktori sementara.</small>
-      <span class="pill">effort_monthly</span><span class="pill">effort_grid</span><span class="pill">effort_flag_yearly</span>
+      <span class="pill">effort_monthly</span><span class="pill">effort_grid</span><span class="pill">effort_flag_yearly</span><span class="pill">effort_cell_month</span><span class="pill">seasonality</span><span class="pill">anomaly</span>
     </div>
     <div class="step"><span class="n">2 · quality_gate</span><b>Gerbang kualitas</b>
       <small>Total <code>fishing_hours</code> gold = silver. Semua tahun silver ada di gold. Gagal → DAG merah.</small>
@@ -164,8 +164,45 @@
 
 <div style="height:8px"></div>
 
+<div class="down"><svg viewBox="0 0 14 16"><path d="M7 0v12M2 8l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></div>
+<div class="evt">asset: gold_ready</div>
+<div class="down"><svg viewBox="0 0 14 16"><path d="M7 0v12M2 8l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></div>
+
+<section class="dag" style="--c: var(--a-c5)">
+  <h2>DAG 3 · gfw_train</h2>
+  <p>Terpicu asset <code>gold_ready</code> atau manual · param <code>models</code>, <code>train_end</code>, <code>val_end</code>, <code>test_end</code>, <code>sample_rows</code>, <code>seed</code> · detail di plan 007</p>
+  <div class="steps s5">
+    <div class="step"><span class="n">1 · build_features</span><b>Fitur</b>
+      <small>SQL DuckDB dari <code>effort_cell_month</code>: lag t, t−1, t−2, rata-rata bergerak, bulan, lat/lon. Target: <code>fishing_hours</code> t+1.</small>
+      <span class="pill">pool duckdb_heavy</span>
+    </div>
+    <div class="step"><span class="n">2 · train</span><b>Latih per model</b>
+      <small>Linear Regression, Random Forest, XGBoost pada sampel train; time-series CV.</small>
+      <span class="pill">pool ml_heavy · 1</span>
+    </div>
+    <div class="step"><span class="n">3 · evaluate</span><b>Evaluasi</b>
+      <small>MAE, RMSE, R² vs 3 baseline; per tahun dan kelompok sel; importansi fitur.</small>
+      <span class="pill">pool ml_heavy</span>
+    </div>
+    <div class="step"><span class="n">4 · select_best</span><b>Pilih model</b>
+      <small>Dari metrik validation; test dilaporkan sekali.</small>
+    </div>
+    <div class="step"><span class="n">5 · publish</span><b>Publikasi</b>
+      <small><code>predictions.parquet</code>, penunjuk <code>models/current</code> atomik, lalu bersihkan cache API.</small>
+    </div>
+  </div>
+  <div class="store"><span class="k">split</span>
+    <code>train 2012–2020</code> · <code>val 2021–2022</code> · <code>test 2023</code> · <code>2024 provisional, di luar evaluasi</code>
+  </div>
+  <div class="store"><span class="k">artefak</span>
+    <code>models/&lt;run_id&gt;/model_*</code> · <code>metrics.json</code> · <code>feature_importance.json</code> · <code>predictions.parquet</code>
+  </div>
+</section>
+
+<div style="height:8px"></div>
+
 <section class="dag" style="--c: var(--a-c4)">
-  <h2>DAG 3 · gfw_release_check</h2>
+  <h2>DAG 4 · gfw_release_check</h2>
   <p>Mingguan · membandingkan versi record di manifest dengan concept DOI Zenodo · hanya notifikasi, tidak mengunduh otomatis → <code>_reports/release.json</code> (banner di dashboard)</p>
 </section>
 

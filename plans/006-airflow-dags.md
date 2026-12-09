@@ -8,12 +8,13 @@ Menentukan berapa DAG yang dibuat, tanggung jawab masing-masing, dan cara memicu
 
 Non-goals: logika transformasi, endpoint API (plan 003), deploy (plan 005).
 
-## Keputusan: tiga DAG
+## Keputusan: empat DAG
 
 | DAG | Tujuan | Pemicu | Status |
 | :--- | :--- | :--- | :--- |
 | `gfw_ingest_silver` | unduh, verifikasi, ekstrak, dan ubah ke silver per tahun | manual (UI atau REST API) | wajib |
 | `gfw_gold` | bangun tabel gold, quality gate, bersihkan cache API | otomatis setelah silver selesai (asset) atau manual | wajib |
+| `gfw_train` | fitur, pelatihan, evaluasi model, dan publikasi prediksi (plan 007) | otomatis setelah gold selesai (asset) atau manual | wajib |
 | `gfw_release_check` | cek apakah record Zenodo punya versi baru | terjadwal mingguan | ringan, dikerjakan terakhir |
 
 Alasan memisah, bukan satu DAG besar:
@@ -59,18 +60,37 @@ build_gold ─► quality_gate ─► swap_gold ─► quality_report ─► not
 | :--- | :--- |
 | `build_gold` | tabel `effort_monthly`, `effort_grid`, `effort_flag_yearly` dari seluruh silver yang ada; tulis ke direktori sementara lalu ganti nama atomik agar API tidak membaca file setengah jadi |
 | `quality_gate` | rekonsiliasi total `fishing_hours` gold vs silver; semua tahun di silver ada di gold; tidak ada tahun yang diminta tetapi hilang bila run berasal dari ingest penuh. Gagal berarti DAG merah dan **swap atomik tidak dilakukan** |
-| `swap_gold` | tukar atomik direktori sementara menjadi `gold/`, hanya bila gate lulus |
+| `swap_gold` | tukar atomik direktori sementara menjadi `gold/`, hanya bila gate lulus; mengeluarkan event asset `gold_ready` |
 | `quality_report` | gabungkan profil semua tahun, hasil validasi silver, dan hasil rekonsiliasi gate menjadi `data/_reports/quality.json` (dan `quality.md` untuk dibaca manusia): ringkasan per tahun, anomali (tahun dengan baris ditolak tinggi atau lonjakan nilai), versi record sumber, waktu run. Dibaca API dan ditampilkan di halaman `/pipeline` |
 | `notify_backend` | `POST /internal/cache/clear` (token admin) hanya setelah gate lulus |
 
-### DAG 3 — `gfw_release_check`
+### DAG 3 — `gfw_train`
+- Terpicu asset `gold_ready` yang dikeluarkan `gfw_gold` setelah `swap_gold` dan `quality_gate` lulus; juga dapat dipicu manual dengan param `models` (default `lr`, `rf`, `xgb`), `train_end`, `val_end`, `test_end`, `sample_rows`, `seed`.
+
+```text
+build_features ─► train (dipetakan per model) ─► evaluate ─► select_best ─► publish_predictions ─► notify_backend
+```
+
+| Task | Fungsi | Pool |
+| :--- | :--- | :--- |
+| `build_features` | SQL DuckDB dari `effort_cell_month`: lag, rata-rata bergerak, fitur waktu dan lokasi; uji kebocoran ringan | `duckdb_heavy` |
+| `train` | latih satu model per instance (LR, RF, XGBoost) pada sampel train, tuning dengan time-series CV, simpan artefak | `ml_heavy` (1 slot) |
+| `evaluate` | MAE, RMSE, R² untuk semua model dan tiga baseline pada validation dan test; per tahun dan kelompok sel; importansi fitur | `ml_heavy` |
+| `select_best` | pilih model dari metrik validation, tulis `config.json` | - |
+| `publish_predictions` | tulis `predictions.parquet` (test, 2024, dan bulan ke depan) ke direktori run, lalu ganti penunjuk `data/models/current` secara atomik | `ml_heavy` |
+| `notify_backend` | `POST /internal/cache/clear` | - |
+
+- `max_active_runs=1`. Kegagalan satu model tidak membatalkan model lain; `select_best` memilih dari yang berhasil dan `evaluate` mencatat model yang gagal.
+- Detail metodologi, fitur, dan batas memori ada di [plan 007](007-ml-forecasting.md).
+
+### DAG 4 — `gfw_release_check`
 - Mingguan (`@weekly`), satu task: bandingkan versi dan daftar file record Zenodo (`ZENODO_RECORD_ID`) dengan manifest.
 - Hasilnya hanya notifikasi dan penanda `new_release_available` di `data/_reports/release.json` (ditampilkan sebagai banner di halaman `/pipeline`). Tidak mengunduh atau memproses otomatis, karena versi baru bisa mengubah skema atau klasifikasi.
 - Mengecek Zenodo versi terbaru memakai concept DOI record (`10.5281/zenodo.14982711`), bukan record ID yang dipin, karena record ID tetap menunjuk versi lama.
 
 ### Umum
 - Task memanggil fungsi Python dari paket `app.pipeline` (terpasang di image Airflow) lewat `@task`; CLI `python -m app.pipeline` tetap ada untuk uji manual.
-- Pool dibuat saat bootstrap image (`airflow pool set`), nilai slot dari env agar bisa disesuaikan dengan server.
+- Pool dibuat saat bootstrap image (`airflow pool set`): `zenodo_download` (2), `duckdb_heavy` (2), `ml_heavy` (1); nilai slot dari env agar bisa disesuaikan dengan server (RAM server ~6 GB, jadi `duckdb_heavy` dan `ml_heavy` tidak boleh berjalan bersamaan secara berlebihan).
 - Pemicu dari FastAPI: `POST /api/pipeline/runs` memicu `gfw_ingest_silver` dengan `conf` `{years, force, keep_raw}`; status dibaca dari Airflow REST API v2 (token JWT).
 - Log task disimpan di volume; ringkasan kualitas per tahun ditulis ke `data/silver/_quality/` dan ditampilkan di halaman `/pipeline` dashboard.
 - Notifikasi kegagalan: callback `on_failure` menulis ke log dan, opsional, webhook (Discord/Slack) lewat env; tidak wajib.
@@ -81,6 +101,7 @@ build_gold ─► quality_gate ─► swap_gold ─► quality_report ─► not
 - [ ] Asset `silver_parquet` dan event di `publish_silver`
 - [ ] Task `profile` per tahun dan `quality_report` (JSON + Markdown)
 - [ ] DAG `gfw_gold` terpicu asset, swap atomik, quality gate, notify backend
+- [ ] DAG `gfw_train` terpicu asset `gold_ready` (lihat plan 007), pool `ml_heavy`, artefak dan penunjuk `current` atomik
 - [ ] DAG `gfw_release_check` mingguan dengan banner di dashboard
 - [ ] Callback kegagalan
 - [ ] Tes `DagBag` (tanpa import error, struktur task, retry, pool) di CI
@@ -99,4 +120,5 @@ build_gold ─► quality_gate ─► swap_gold ─► quality_report ─► not
 ## Risiko & Pertanyaan Terbuka
 - Mapped task group dan asset-based scheduling di Airflow 3 belum dicoba di instalasi nyata; perilakunya diverifikasi di versi yang dipin, dan bila bermasalah fallback ke satu DAG dengan `TriggerDagRunOperator`.
 - Gold dari tahun parsial bisa menyesatkan; dashboard menampilkan rentang tahun yang tersedia dari `/api/meta` dan banner bila data tidak lengkap.
-- Dua pool dan batas slot (2) adalah tebakan awal; disesuaikan setelah mengukur memori pada tahun terbesar (2023–2024).
+- Tiga pool dan batas slot (2, 2, 1) adalah tebakan awal; disesuaikan setelah mengukur memori pada tahun terbesar (2023–2024) dan pada pelatihan model.
+- `gfw_train` bergantung pada library ML (scikit-learn, XGBoost) di image Airflow; ukuran image bertambah dan versi dipin saat implementasi.

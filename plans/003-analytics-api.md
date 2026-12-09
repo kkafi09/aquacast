@@ -39,8 +39,15 @@ backend/app/modules/
 | GET | `/api/flags/ranking` | top N negara |
 | GET | `/api/gears/distribution` | porsi per geartype |
 | GET | `/api/map/grid` | sel 1° (tahun, geartype, flag opsional) |
+| GET | `/api/trends/seasonality` | profil musiman bulan-dalam-tahun |
+| GET | `/api/trends/anomalies` | bulan dengan z-score tinggi terhadap baseline musiman |
+| GET | `/api/predictions/models` | daftar model, metrik MAE/RMSE/R² (per tahun, per kelompok sel), baseline, model terpilih, konfigurasi split |
+| GET | `/api/predictions/series` | aktual vs prediksi agregat per bulan (semua model, 2023 dan 2024 berlabel provisional) |
+| GET | `/api/predictions/map` | sel 0,1° pada bulan tertentu: aktual, prediksi, galat (dengan batas bounding box dan jumlah sel) |
+| GET | `/api/predictions/forecast` | prediksi bulan berikutnya (Jan 2025) per sel, berlabel provisional |
+| GET | `/api/predictions/importance` | importansi fitur |
 
-Filter bersama: `year_from`, `year_to`, `flag`, `geartype`.
+Filter bersama: `year_from`, `year_to`, `flag`, `geartype`. Endpoint `predictions/*` menerima `model`, `month`, dan `bbox` (batas peta) serta membaca `data/models/current/predictions.parquet`; backend tidak memuat library ML.
 
 - Kontrak dibekukan lewat OpenAPI; frontend men-generate tipe dari `/openapi.json`.
 - Cache respons in-memory (TTL) karena data berubah hanya saat pipeline jalan; cache dibersihkan lewat endpoint internal `POST /internal/cache/clear` (token admin) yang dipanggil task terakhir DAG Airflow.

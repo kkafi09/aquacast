@@ -29,8 +29,12 @@ Tabel dibuat sebagai Parquet di `data/gold/`:
 | `effort_monthly` | bulan × flag × geartype | total `hours`, `fishing_hours`, `mmsi_present`, rasio fishing |
 | `effort_grid` | tahun × sel 1° × geartype | untuk peta panas |
 | `effort_flag_yearly` | tahun × flag | tren per negara |
+| `effort_cell_month` | sel 0,1° × bulan (dijumlahkan lintas flag dan geartype) | tabel dasar fitur ML (plan 007): `fishing_hours`, `hours`, jumlah flag aktif, porsi `geartype_parent` dominan, `mmsi_present` maks |
+| `seasonality_monthly` | bulan-dalam-tahun × tahun | profil musiman global untuk RQ1 |
+| `anomaly_monthly` | bulan | z-score `fishing_hours` terhadap baseline musiman (menandai anomali antar periode, mis. 2020) |
 
 - Cakupan global saja; tidak ada filter atau tabel per region.
+- `effort_cell_month` tetap di resolusi 0,1° (tidak dibulatkan ke 1°) karena itu unit observasi proposal; ukurannya jauh lebih kecil dari silver karena flag dan geartype sudah dijumlahkan, tetapi tetap besar, jadi dibaca dan ditulis per tahun.
 - Data sumber beresolusi 0,1°; agregasi sel 1° memakai `floor(cell_ll_lat)`, `floor(cell_ll_lon)` (10×10 sel sumber per sel 1°).
 - **`mmsi_present` tidak boleh dijumlahkan** lintas sel, bulan, atau flag: itu jumlah kapal per sel, jadi satu kapal terhitung berkali-kali. Di gold simpan sebagai `max` atau tandai "kapal-sel", dan jangan dipakai sebagai total kapal unik (data kapal unik tidak ada di dataset fleet monthly).
 - Nilai `flag` termasuk `UNKNOWN` dan `UNKNOWN-<ISO3>`; pertahankan apa adanya di silver dan sediakan kolom `flag_group` di gold agar dashboard bisa menggabungkan atau memisahkannya.

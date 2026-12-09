@@ -22,12 +22,16 @@ Non-goals: SSR, autentikasi, penyuntingan data.
 | Route | Isi |
 | :--- | :--- |
 | `/` | Dashboard: hero header + period pills (rentang tahun), banner status pipeline, strip 6 KPI, split 8:4 (tren bulanan vs distribusi geartype), kartu akses modul |
-| `/tren` | tren bulanan dan tahunan, filter flag dan geartype |
+| `/tren` | tren bulanan dan tahunan, pola musiman, dan penanda anomali antar periode (RQ1), filter flag dan geartype |
+| `/prediksi` | prediksi effort bulan berikutnya (RQ2): grafik aktual vs prediksi per model, peta sel 0,1° (aktual / prediksi / galat) dengan bounding box, forecast Jan 2025 berlabel provisional |
+| `/model` | perbandingan model (RQ3): tabel MAE/RMSE/R² dengan baseline, rincian per tahun dan kelompok sel, importansi fitur, konfigurasi split |
 | `/negara` | tabel ranking flag (TanStack Table) dengan sort dan paginasi |
 | `/peta` | peta panas grid 1°, filter tahun dan geartype |
 | `/pipeline` | status run terakhir, laporan kualitas data per tahun (profil dan anomali), dan banner bila ada versi baru dataset |
 
 Filter disimpan di URL search params sehingga tautan bisa dibagikan.
+
+Nama aplikasi: **AquaCast** (Aquatic Activity Forecasting). Footer dan halaman `/model` selalu menampilkan batasan: yang ditampilkan adalah apparent fishing effort hasil estimasi model dari sinyal AIS (bukan hasil tangkapan), alat bantu analisis (bukan pendeteksi illegal fishing atau pengukur stok ikan), kapal tanpa AIS tidak tercakup, dan data 2024 provisional.
 
 ### Deploy
 - Multi-stage Docker (Bun build → `nginx:alpine`), `try_files` untuk SPA, proxy `/api/` ke backend lewat `BACKEND_HOST` dan `BACKEND_PORT`.

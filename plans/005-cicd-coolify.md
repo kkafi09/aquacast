@@ -27,7 +27,7 @@ Backend Dockerfile: `python:3.12-slim`, `uv`, user non-root, `HEALTHCHECK` ke `/
 Coolify (via API):
 - Project `mancing`, environment `development` dan `production`.
 - Dua aplikasi docker-image per environment (backend, frontend), domain HTTPS, alias jaringan internal untuk backend.
-- **Volume persisten** untuk `data/` (raw, silver, gold) dipasang ke backend **dan** Airflow.
+- **Volume persisten** untuk `data/` (raw, silver, gold, models) dipasang ke backend **dan** Airflow.
 - Airflow 3 sebagai service terpisah: `api-server`, `scheduler`, `dag-processor` (komponen terpisah di Airflow 3), dan `triggerer` bila dipakai, plus database Postgres untuk metadata (internal, tanpa port publik). Image Airflow dibangun dari `airflow/Dockerfile` dan memuat DAG serta paket `app.pipeline`; build dan webhook ikut di workflow.
 - UI Airflow tidak diekspos publik tanpa autentikasi; akses lewat domain dengan login atau hanya jaringan internal.
 - Env backend: `DATA_DIR`, `ADMIN_TOKEN`, `CORS_ORIGINS`, `AIRFLOW_URL`, `AIRFLOW_USER`, `AIRFLOW_PASSWORD` (dipakai untuk menukar JWT). Env frontend: `BACKEND_HOST`, `BACKEND_PORT`.
@@ -52,4 +52,4 @@ Coolify (via API):
 ## Risiko & Pertanyaan Terbuka
 - Butuh server Coolify, akun Docker Hub, dan repo GitHub; ketersediaannya belum dikonfirmasi.
 - Bila proyek hanya perlu demo lokal, plan ini bisa ditunda dan diganti `docker-compose.yml` dari plan 001.
-- Airflow memakan memori cukup besar (kira-kira 2 GB atau lebih untuk webserver + scheduler); kapasitas server Coolify perlu dicek.
+- Airflow memakan memori cukup besar (kira-kira 2 GB atau lebih untuk webserver + scheduler), ditambah pelatihan model (plan 007) yang berjalan di server yang sama; kapasitas RAM server Coolify perlu dicek (server pengembangan saat ini hanya ~6 GB).
