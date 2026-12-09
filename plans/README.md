@@ -33,12 +33,12 @@ Server pengembangan hanya ~6 GB RAM (±3 GB tersedia), jadi cakupan dipangkas:
 
 | No | Plan | Status | Bergantung pada |
 | :--- | :--- | :--- | :--- |
-| 001 | [Foundation & ingest](001-foundation-and-ingest.md) | Pending Review | - |
-| 002 | [Processing pipeline (silver/gold, PySpark)](002-processing-pipeline.md) | Pending Review | 001 |
-| 006 | [Airflow DAGs (2 DAG: pipeline, train)](006-airflow-dags.md) | Pending Review | 001, 002 |
-| 007 | [ML: prediksi fishing effort bulan berikutnya](007-ml-forecasting.md) | Pending Review | 002, 006 |
-| 003 | [Analytics API (FastAPI)](003-analytics-api.md) | Pending Review | 002 (prediksi: 007) |
-| 004 | [Dashboard TanStack (AquaCast)](004-dashboard-tanstack.md) | Pending Review | 003 (Prediksi dan Model: 007) |
+| 001 | [Foundation & ingest](001-foundation-and-ingest.md) | Implemented | - |
+| 002 | [Processing pipeline (silver/gold, PySpark)](002-processing-pipeline.md) | Implemented | 001 |
+| 006 | [Airflow DAGs (2 DAG: pipeline, train)](006-airflow-dags.md) | Implemented | 001, 002 |
+| 007 | [ML: prediksi fishing effort bulan berikutnya](007-ml-forecasting.md) | Implemented | 002, 006 |
+| 003 | [Analytics API (FastAPI)](003-analytics-api.md) | Implemented | 002 (prediksi: 007) |
+| 004 | [Dashboard TanStack (AquaCast)](004-dashboard-tanstack.md) | Implemented | 003 (Prediksi dan Model: 007) |
 | 005 | [CI/CD & Coolify](005-cicd-coolify.md) | **Ditunda** | - |
 
 ## Urutan implementasi

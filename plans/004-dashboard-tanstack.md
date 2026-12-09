@@ -1,6 +1,6 @@
 # 004 — Dashboard (TanStack, AquaCast)
 
-**Status:** Pending Review
+**Status:** Implemented (diuji pada data 2012–2016)
 **Bergantung pada:** 003 (kontrak OpenAPI); halaman Prediksi dan Model bergantung pada 007
 
 ## Konteks & Tujuan

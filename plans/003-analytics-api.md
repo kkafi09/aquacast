@@ -1,6 +1,6 @@
 # 003 — Analytics API (FastAPI, Layered)
 
-**Status:** Pending Review
+**Status:** Implemented (diuji pada data 2012–2016)
 **Bergantung pada:** 002 (schema `gold`, `ops`); endpoint prediksi bergantung pada 007 (schema `ml`)
 
 ## Konteks & Tujuan
