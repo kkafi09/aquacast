@@ -17,7 +17,7 @@ mancing/
 │   ├── app/
 │   │   ├── modules/          # routers -> services -> repositories per fitur
 │   │   ├── pipeline/         # ingest, validate, silver, gold
-│   │   ├── shared/           # config, errors, duckdb client
+│   │   ├── shared/           # config, errors, spark session
 │   │   └── main.py
 │   ├── tests/
 │   ├── pyproject.toml        # uv, ruff, pytest
@@ -25,15 +25,15 @@ mancing/
 ├── airflow/
 │   ├── dags/                 # DAG tipis, logika tetap di backend/app/pipeline
 │   └── Dockerfile
-├── docker-compose.yml        # lokal: airflow, postgres (metadata), backend, frontend
-├── frontend/                 # lihat plan 004
+├── docker-compose.yml        # lokal: airflow, postgres (metadata), backend, dashboard
+├── dashboard/                # Streamlit, lihat plan 004
 ├── data/                     # gitignored; raw/ silver/ gold/
 ├── plans/
 └── AGENTS.md
 ```
 
 - Package manager: `uv`. Lint dan format: `ruff`. Test: `pytest`.
-- Config via `pydantic-settings` (`DATA_DIR`, `DUCKDB_THREADS`, `DUCKDB_MEMORY_LIMIT`).
+- Config via `pydantic-settings` (`DATA_DIR`, `SPARK_DRIVER_MEMORY`, `SPARK_LOCAL_CORES`, `SPARK_SHUFFLE_PARTITIONS`).
 - Sumber: **Zenodo record 14982712**, "Global AIS-based Apparent Fishing Effort Dataset" v3.0.0 (Global Fishing Watch, 2025-03-11). Publik, tanpa autentikasi. Lisensi **CC BY-NC 4.0** (non-komersial, wajib sitasi; lihat README plan).
 - Hanya dataset **fleet monthly**, 2012–2024. Record memuat 48 file; yang dipakai hanya 15:
   - 13 zip `fleet-monthly-csvs-10-v3-YYYY.zip` (total ~1,1 GB), resolusi sel 0,1°
@@ -59,7 +59,7 @@ Zip 2012 diunduh dan diperiksa:
 
 ## Checklist
 - [ ] Inisialisasi git, branch `dev` dan `main`
-- [ ] Scaffold `backend/` dengan `uv init`, FastAPI, DuckDB, pydantic-settings
+- [ ] Scaffold `backend/` dengan `uv init`, FastAPI, PySpark, pydantic-settings (PySpark hanya dipakai modul `app.pipeline` di image Airflow; image backend tidak memuat Spark)
 - [ ] Konfigurasi ruff dan pytest
 - [ ] `docker-compose.yml` lokal untuk Airflow + Postgres metadata + volume `data/` bersama
 - [ ] `pipeline/zenodo.py`: baca metadata record, unduh resumable dengan retry, verifikasi md5
@@ -83,4 +83,5 @@ Zip 2012 diunduh dan diperiksa:
 - Zenodo membatasi laju untuk klien anonim dan unduhan besar bisa terputus; mitigasi dengan resume, retry, dan konkurensi unduhan dibatasi (pool Airflow).
 - Data 2024 berstatus **provisional** menurut GFW (klasifikasi bisa berubah di rilis berikutnya); tampilkan catatan ini di dashboard.
 - Lisensi CC BY-NC 4.0: hanya penggunaan non-komersial dan wajib sitasi (Global Fishing Watch. 2025. Global AIS-based Apparent Fishing Effort Dataset, Version 3.0. https://doi.org/10.5281/zenodo.14982712). Cantumkan di dashboard dan README.
+- PySpark butuh JDK (17) di image Airflow dan memulai JVM di setiap task (beberapa detik); versi `pyspark` dan JDK dipin saat implementasi.
 - Versi record bisa berubah bila GFW merilis versi baru; ingest memakai record ID yang dipin dan mencatat versinya di manifest.

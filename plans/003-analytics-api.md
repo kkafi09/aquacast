@@ -12,10 +12,10 @@ Non-goals: autentikasi pengguna, penulisan data.
 
 | Layer kplan | Implementasi FastAPI |
 | :--- | :--- |
-| Presentation | `*_router.py`: parsing query, validasi Pydantic, status code. Tanpa query DuckDB. |
+| Presentation | `*_router.py`: parsing query, validasi Pydantic, status code. Tanpa akses Parquet. |
 | Service | `*_service.py`: aturan bisnis, validasi rentang tahun, pemilihan tabel. Tanpa objek HTTP. |
-| Repository | `*_repository.py`: SQL DuckDB atas Parquet gold. |
-| Domain & shared | `schemas.py` (Pydantic), `errors.py` (`NotFoundError`, `ValidationError`), `shared/duckdb.py` |
+| Repository | `*_repository.py`: membaca Parquet gold dengan `pyarrow.dataset` (filter partisi dan pemilihan kolom), tanpa Spark di backend. |
+| Domain & shared | `schemas.py` (Pydantic), `errors.py` (`NotFoundError`, `ValidationError`), `shared/parquet.py` |
 
 ```text
 backend/app/modules/
@@ -49,13 +49,13 @@ backend/app/modules/
 
 Filter bersama: `year_from`, `year_to`, `flag`, `geartype`. Endpoint `predictions/*` menerima `model`, `month`, dan `bbox` (batas peta) serta membaca `data/models/current/predictions.parquet`; backend tidak memuat library ML.
 
-- Kontrak dibekukan lewat OpenAPI; frontend men-generate tipe dari `/openapi.json`.
+- Kontrak dibekukan lewat OpenAPI (`/openapi.json`); dashboard Streamlit (plan 004) memanggilnya lewat klien `httpx`.
 - Cache respons in-memory (TTL) karena data berubah hanya saat pipeline jalan; cache dibersihkan lewat endpoint internal `POST /internal/cache/clear` (token admin) yang dipanggil task terakhir DAG Airflow.
 - Router `pipeline` hanya klien tipis ke Airflow REST API (lihat plan 006); client-nya berada di layer repository. Ia juga menyajikan `GET /api/pipeline/report` yang membaca `data/_reports/quality.json` dan `release.json` (read-only, terbuka) untuk halaman `/pipeline`.
 - Error seragam: `{ "error": { "code", "message" } }`.
 
 ## Checklist
-- [ ] `shared/duckdb.py` koneksi read-only per request
+- [ ] `shared/parquet.py`: pembaca dataset pyarrow read-only dengan batas jumlah baris
 - [ ] Modul `meta`, `overview`, `trends`, `flags`, `gears`, `map`
 - [ ] Handler error dan CORS (origin dari env)
 - [ ] Uji unit service (repository di-mock) dan uji integrasi (Parquet fixture)
@@ -65,7 +65,7 @@ Filter bersama: `year_from`, `year_to`, `flag`, `geartype`. Endpoint `prediction
 - Semua endpoint 200 pada fixture dan pada gold hasil data nyata.
 - Parameter tidak valid menghasilkan 422 dengan format error seragam.
 - `/api/map/grid` untuk satu tahun merespons dalam target < 500 ms (diukur dan dicatat).
-- Tidak ada impor `duckdb` di layer router.
+- Tidak ada impor `pyarrow` di layer router, dan backend tidak mengimpor `pyspark` sama sekali.
 
 ## Risiko & Pertanyaan Terbuka
 - Ukuran respons peta bisa besar; perlu batas sel atau bounding box dari klien.

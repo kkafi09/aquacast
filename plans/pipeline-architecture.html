@@ -98,19 +98,19 @@
   </div>
 
   <div class="group">
-    <span class="gl">× 13 tahun, paralel (mapped task group)</span>
+    <span class="gl">× 13 tahun (unduh 2 paralel, Spark 1 slot, mapped task group)</span>
     <div class="steps s4">
       <div class="step"><span class="n">1 · ingest</span><b>Unduh &amp; ekstrak</b>
         <small>Unduh resumable → cek md5 dan <code>testzip</code> → ekstrak 12 CSV → cek header vs skema JSON → tulis manifest.</small>
         <span class="pill">pool zenodo_download</span><span class="pill">retry ×3</span>
       </div>
       <div class="step"><span class="n">2 · silver</span><b>CSV → Parquet</b>
-        <small><code>read_csv</code> DuckDB, paksa tipe, validasi (null, negatif, <code>fishing_hours ≤ hours</code>, lat/lon, duplikat). Baris gagal dipisah.</small>
-        <span class="pill">pool duckdb_heavy</span><span class="pill">retry ×1</span>
+        <small><code>spark.read.csv</code> skema eksplisit, validasi (null, negatif, <code>fishing_hours ≤ hours</code>, lat/lon, duplikat). Baris gagal dipisah.</small>
+        <span class="pill">pool spark_heavy</span><span class="pill">retry ×1</span>
       </div>
       <div class="step"><span class="n">3 · profile</span><b>Profil data</b>
         <small>Baris per bulan, null per kolom, min/maks/rata-rata jam, jumlah flag dan geartype unik, total jam.</small>
-        <span class="pill">pool duckdb_heavy</span>
+        <span class="pill">pool spark_heavy</span>
       </div>
       <div class="step"><span class="n">4 · cleanup_raw</span><b>Bersihkan</b>
         <small>Hapus CSV mentah bila <code>keep_raw=false</code>. Bisa diunduh ulang dari Zenodo.</small>
@@ -141,7 +141,7 @@
 
   <div class="steps s5">
     <div class="step"><span class="n">1 · build_gold</span><b>Agregasi</b>
-      <small>DuckDB atas seluruh silver. Tulis ke direktori sementara.</small>
+      <small>Spark atas seluruh silver. Tulis ke direktori sementara.</small>
       <span class="pill">effort_monthly</span><span class="pill">effort_grid</span><span class="pill">effort_flag_yearly</span><span class="pill">effort_cell_month</span><span class="pill">seasonality</span><span class="pill">anomaly</span>
     </div>
     <div class="step"><span class="n">2 · quality_gate</span><b>Gerbang kualitas</b>
@@ -173,8 +173,8 @@
   <p>Terpicu asset <code>gold_ready</code> atau manual · param <code>models</code>, <code>train_end</code>, <code>val_end</code>, <code>test_end</code>, <code>sample_rows</code>, <code>seed</code> · detail di plan 007</p>
   <div class="steps s5">
     <div class="step"><span class="n">1 · build_features</span><b>Fitur</b>
-      <small>SQL DuckDB dari <code>effort_cell_month</code>: lag t, t−1, t−2, rata-rata bergerak, bulan, lat/lon. Target: <code>fishing_hours</code> t+1.</small>
-      <span class="pill">pool duckdb_heavy</span>
+      <small>Spark SQL dari <code>effort_cell_month</code>: lag t, t−1, t−2, rata-rata bergerak, bulan, lat/lon. Target: <code>fishing_hours</code> t+1.</small>
+      <span class="pill">pool spark_heavy</span>
     </div>
     <div class="step"><span class="n">2 · train</span><b>Latih per model</b>
       <small>Linear Regression, Random Forest, XGBoost pada sampel train; time-series CV.</small>

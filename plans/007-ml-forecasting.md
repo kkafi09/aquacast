@@ -16,7 +16,7 @@ Non-goals: pendeteksi illegal fishing, estimasi stok atau hasil tangkapan ikan (
 - Dataset hanya memuat baris sel yang ada aktivitas. Bulan yang hilang bagi sel aktif diisi **0** untuk perhitungan lag. "Sel aktif" didefinisikan hanya dari **periode train** (sel yang pernah punya aktivitas sampai `train_end`), agar tidak bocor dari masa depan. Sel yang baru aktif setelah itu tidak diprediksi dan dilaporkan sebagai cakupan.
 - Target bersifat berekor panjang dan banyak nol; model dilatih pada `log1p(target)`, metrik dilaporkan pada skala asli dan skala log.
 
-### Fitur (dibuat sebagai SQL DuckDB, tanpa kebocoran)
+### Fitur (dibuat dengan Spark SQL/DataFrame dan window function, tanpa kebocoran)
 | Kelompok | Fitur |
 | :--- | :--- |
 | Histori effort | `fishing_hours` bulan t, t−1, t−2; rata-rata bergerak 3 dan 12 bulan; nilai bulan yang sama tahun lalu |
@@ -47,7 +47,7 @@ Validasi hyperparameter memakai expanding-window time-series CV (Bergmeir & Ben�
 ### Batas memori (server hanya ~6 GB RAM)
 - Tabel fitur ditulis sebagai Parquet dan dibaca bertahap; dtype `float32`.
 - Latih pada **sampel** train yang diambil merata per bulan (target awal ≤ 5 juta baris, disesuaikan setelah mengukur); prediksi pada seluruh test dilakukan per potongan.
-- Pool Airflow `ml_heavy` 1 slot dan `n_jobs` dibatasi sehingga tidak berebut memori dengan DuckDB.
+- Pool Airflow `ml_heavy` 1 slot dan `n_jobs` dibatasi sehingga tidak berebut memori dengan Spark (`spark_heavy` juga 1 slot dan keduanya tidak boleh berjalan bersamaan).
 
 ### Artefak dan penyajian
 ```text
@@ -59,7 +59,7 @@ data/models/<run_id>/
 └── predictions.parquet   # test + 2024 + 1 bulan ke depan (Jan 2025), semua model
 data/models/current -> <run_id>   # penunjuk model aktif, diganti atomik
 ```
-- Prediksi **dihitung di muka** oleh DAG dan disimpan sebagai Parquet; backend FastAPI hanya membaca (DuckDB). Backend tidak memuat scikit-learn atau XGBoost, jadi imagenya tetap ringan.
+- Prediksi **dihitung di muka** oleh DAG dan disimpan sebagai Parquet; backend FastAPI hanya membaca (pyarrow). Backend tidak memuat scikit-learn atau XGBoost, jadi imagenya tetap ringan.
 - Prediksi "bulan berikutnya" untuk Januari 2025 memakai model terpilih dan data sampai Desember 2024 (provisional); diberi label jelas di dashboard.
 
 ### Orkestrasi
@@ -88,6 +88,7 @@ DAG 4 `gfw_train` didefinisikan di [plan 006](006-airflow-dags.md): `build_featu
 ## Risiko & Pertanyaan Terbuka
 - **Pembagian tahun** di atas usulan; perlu disepakati kelompok (khususnya apakah 2024 dipakai sebagai test tambahan).
 - **Non-stasioneritas:** cakupan AIS naik dari 2012 ke 2024 dan 2020 (COVID) adalah anomali; metrik per tahun dan catatan keterbatasan wajib ada. Kenaikan effort bisa sebagian berasal dari cakupan AIS, bukan aktivitas nyata.
+- **Pengisian bulan kosong:** mengisi 0 untuk sel aktif × seluruh bulan bisa menghasilkan ratusan juta baris; dilakukan di Spark per tahun target dan hanya untuk sel aktif periode train, ukurannya diukur sebelum pelatihan.
 - **Zero-inflation:** sebagian besar sel-bulan bernilai nol atau kecil; R² bisa tampak tinggi hanya karena sel besar. Karena itu metrik diurai per kelompok sel dan baseline dilaporkan.
 - **Sampel train** bisa menurunkan performa dibanding data penuh; ukuran sampel dicatat dan diuji sensitivitasnya.
 - **XGBoost** perlu dipasang di image Airflow (dan memerlukan `libgomp`); versi dipin saat implementasi.

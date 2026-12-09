@@ -4,15 +4,15 @@
 **Bergantung pada:** 001
 
 ## Konteks & Tujuan
-Mengubah data raw menjadi Parquet terpartisi (silver) dan tabel agregat siap query (gold) menggunakan DuckDB, dijalankan dari modul `app.pipeline` dan bisa dipicu lewat FastAPI.
+Mengubah data raw menjadi Parquet terpartisi (silver) dan tabel agregat siap query (gold) menggunakan **PySpark** (mode lokal), dijalankan dari modul `app.pipeline` dan bisa dipicu lewat FastAPI.
 
 Non-goals: endpoint analitik (plan 003), model ML.
 
 ## Spesifikasi Teknis
 
 ### Silver
-- Baca CSV raw dengan `read_csv` DuckDB, paksa tipe sesuai skema.
-- Tulis ke `data/silver/year=YYYY/month=MM/*.parquet` (zstd).
+- Baca CSV raw dengan `spark.read.csv` memakai **skema eksplisit** dari `fleet-monthly-v3.schema.json` (bukan `inferSchema`, yang membaca data dua kali dan bisa salah tipe).
+- Tulis ke `data/silver/year=YYYY/month=MM/*.parquet` (zstd) dengan `partitionBy("year", "month")`; `partitionOverwriteMode=dynamic` agar hanya partisi tahun yang diproses yang diganti.
 - Validasi per tahun, hasil ditulis ke `data/silver/_quality/YYYY.json`:
   - null pada kolom kunci (`date`, `cell_ll_lat`, `cell_ll_lon`, `flag`, `geartype`)
   - nilai negatif pada `hours`, `fishing_hours`, `mmsi_present`
@@ -40,6 +40,12 @@ Tabel dibuat sebagai Parquet di `data/gold/`:
 - Nilai `flag` termasuk `UNKNOWN` dan `UNKNOWN-<ISO3>`; pertahankan apa adanya di silver dan sediakan kolom `flag_group` di gold agar dashboard bisa menggabungkan atau memisahkannya.
 - `geartype` bersifat hierarkis (mis. `seiners` ⊃ `purse_seines` ⊃ `tuna_purse_seines`); tiap baris sudah satu kelas, jadi penjumlahan aman, tetapi gold menyertakan kolom `geartype_parent` untuk pengelompokan.
 
+### Konfigurasi Spark (server RAM ~6 GB)
+- Mode `local[N]` (`SPARK_LOCAL_CORES`, default 2), satu `SparkSession` per task Airflow, dibuat oleh `shared/spark.py` dengan konfigurasi dari env.
+- `spark.driver.memory` default 2g; `spark.sql.shuffle.partitions` 16–32 (bawaan 200 terlalu banyak untuk data ini); Adaptive Query Execution aktif; `spark.local.dir` di volume `data/_spark_tmp` agar shuffle tidak memenuhi `/tmp`.
+- Seluruh tabel gold, fitur, dan prediksi ditulis sebagai Parquet zstd dipartisi `year/month` agar API membaca dengan filter partisi lewat `pyarrow`, tanpa Spark di sisi serving.
+- Pool Airflow `spark_heavy` bernilai 1 slot: dua session Spark pada RAM ini berisiko OOM.
+
 ### Orkestrasi (Airflow)
 - Logika tetap di `backend/app/pipeline`; DAG hanya memanggil tahap lewat CLI `python -m app.pipeline <stage> --year YYYY`, jadi bisa diuji tanpa Airflow.
 - Struktur DAG (dua DAG: `gfw_ingest_silver` dan `gfw_gold`), pool, retry, dan pemicu didefinisikan di [plan 006](006-airflow-dags.md). Plan ini hanya menyediakan fungsi `silver` dan `gold` yang idempoten per tahun.
@@ -63,6 +69,7 @@ Tabel dibuat sebagai Parquet di `data/gold/`:
 
 ## Risiko & Pertanyaan Terbuka
 - Skema antar tahun mungkin berbeda; bila ya, tambahkan lapisan normalisasi nama kolom.
-- Volume penuh bisa menekan memori; `DUCKDB_MEMORY_LIMIT` dan pemrosesan per tahun jadi mitigasi.
+- Spark mode lokal pada server dengan RAM ~6 GB (±3 GB tersedia saat Airflow jalan) ketat; mitigasi: pemrosesan per tahun, `SPARK_DRIVER_MEMORY`, `spark.sql.shuffle.partitions` kecil, tanpa `collect()` ke driver. Batas aman diukur pada 2023–2024 dan dicatat di plan ini.
+- JVM dan Spark menambah overhead startup per task; untuk data sekecil ini mode lokal sudah cukup, cluster Spark tidak diperlukan.
 - Airflow butuh Postgres untuk metadata dan beberapa kontainer (webserver/API, scheduler); ini menambah beban resource server. Executor yang dipakai: `LocalExecutor`, cukup untuk satu mesin.
 - Airflow **3.x** (keputusan pengguna). Patch version dipin saat implementasi dan dicatat di plan ini. Konsekuensi: REST API v2 dengan autentikasi token JWT (bukan basic auth seperti 2.x), UI lewat `api-server`, DAG ditulis dengan `airflow.sdk`, dan task tidak boleh mengakses metadata DB langsung.

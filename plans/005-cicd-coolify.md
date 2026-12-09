@@ -16,9 +16,9 @@ Non-goals: provisioning server, monitoring lanjutan.
 | `main` | production | `:latest`, `:prod-${sha}` | `COOLIFY_PROD_BE_WEBHOOK_URL`, `COOLIFY_PROD_FE_WEBHOOK_URL` |
 
 Workflow `.github/workflows/deploy.yml`:
-1. **test**: backend (`uv sync --frozen`, `ruff check`, `pytest`) dan frontend (`bun install --frozen-lockfile`, typecheck, lint, test), paralel.
-2. **build-and-push**: Buildx dengan cache `gha`, image `<user>/mancing-backend` dan `<user>/mancing-frontend`.
-3. **deploy**: panggil webhook backend dulu, lalu frontend, dengan pengecekan HTTP code.
+1. **test**: backend (`uv sync --frozen`, `ruff check`, `pytest`) dan dashboard (`uv sync --frozen`, `ruff check`, `pytest`), paralel.
+2. **build-and-push**: Buildx dengan cache `gha`, image `<user>/mancing-backend` dan `<user>/mancing-dashboard`.
+3. **deploy**: panggil webhook backend dulu, lalu dashboard, dengan pengecekan HTTP code.
 4. **smoke test**: polling healthcheck FE dan `/health` BE.
 - `concurrency` dengan `cancel-in-progress`.
 
@@ -26,15 +26,15 @@ Backend Dockerfile: `python:3.12-slim`, `uv`, user non-root, `HEALTHCHECK` ke `/
 
 Coolify (via API):
 - Project `mancing`, environment `development` dan `production`.
-- Dua aplikasi docker-image per environment (backend, frontend), domain HTTPS, alias jaringan internal untuk backend.
+- Dua aplikasi docker-image per environment (backend, dashboard Streamlit), domain HTTPS, alias jaringan internal untuk backend.
 - **Volume persisten** untuk `data/` (raw, silver, gold, models) dipasang ke backend **dan** Airflow.
-- Airflow 3 sebagai service terpisah: `api-server`, `scheduler`, `dag-processor` (komponen terpisah di Airflow 3), dan `triggerer` bila dipakai, plus database Postgres untuk metadata (internal, tanpa port publik). Image Airflow dibangun dari `airflow/Dockerfile` dan memuat DAG serta paket `app.pipeline`; build dan webhook ikut di workflow.
+- Airflow 3 sebagai service terpisah: `api-server`, `scheduler`, `dag-processor` (komponen terpisah di Airflow 3), dan `triggerer` bila dipakai, plus database Postgres untuk metadata (internal, tanpa port publik). Image Airflow dibangun dari `airflow/Dockerfile` dan memuat DAG, paket `app.pipeline`, JDK 17, dan PySpark (image paling besar, versi dipin); build dan webhook ikut di workflow.
 - UI Airflow tidak diekspos publik tanpa autentikasi; akses lewat domain dengan login atau hanya jaringan internal.
-- Env backend: `DATA_DIR`, `ADMIN_TOKEN`, `CORS_ORIGINS`, `AIRFLOW_URL`, `AIRFLOW_USER`, `AIRFLOW_PASSWORD` (dipakai untuk menukar JWT). Env frontend: `BACKEND_HOST`, `BACKEND_PORT`.
+- Env backend: `DATA_DIR`, `ADMIN_TOKEN`, `CORS_ORIGINS`, `AIRFLOW_URL`, `AIRFLOW_USER`, `AIRFLOW_PASSWORD` (dipakai untuk menukar JWT). Env dashboard: `API_URL` (alias internal backend); WebSocket Streamlit harus diteruskan Traefik.
 - Secret diset dengan `gh secret set`, tidak pernah ditulis ke repo atau log.
 
 ## Checklist
-- [ ] Dockerfile backend dan frontend dengan healthcheck
+- [ ] Dockerfile backend dan dashboard dengan healthcheck
 - [ ] `deploy.yml`
 - [ ] Set secret repo (Docker Hub, webhook, token Coolify)
 - [ ] Provisioning Coolify dev, lalu prod

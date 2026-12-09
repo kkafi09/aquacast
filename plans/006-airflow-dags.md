@@ -40,8 +40,8 @@ resolve_years ─► [task group per tahun, dipetakan]        ─► publish_sil
 | :--- | :--- | :--- | :--- |
 | `resolve_years` | validasi parameter, ambil metadata record Zenodo (md5, ukuran) | - | 2 |
 | `ingest` | unduh, verifikasi md5 dan `testzip`, ekstrak ke `data/raw/YYYY/`, tulis manifest | `zenodo_download` (2 slot) | 3, backoff eksponensial |
-| `silver` | CSV → Parquet per `year/month`, validasi, pisahkan baris ditolak | `duckdb_heavy` (2 slot) | 1 |
-| `profile` | profil data per tahun: jumlah baris per bulan, null per kolom, min/maks/rata-rata `hours` dan `fishing_hours`, jumlah `flag` dan `geartype` unik, total jam. Tulis ke `data/_reports/profile/YYYY.json` | `duckdb_heavy` | 1 |
+| `silver` | CSV → Parquet per `year/month`, validasi, pisahkan baris ditolak | `spark_heavy` (1 slot) | 1 |
+| `profile` | profil data per tahun: jumlah baris per bulan, null per kolom, min/maks/rata-rata `hours` dan `fishing_hours`, jumlah `flag` dan `geartype` unik, total jam. Tulis ke `data/_reports/profile/YYYY.json` | `spark_heavy` | 1 |
 | `cleanup_raw` | hapus CSV mentah bila `keep_raw=false` | - | 1 |
 | `publish_silver` | tulis ringkasan run dan keluarkan event asset `silver_parquet` | - | 1 |
 
@@ -73,7 +73,7 @@ build_features ─► train (dipetakan per model) ─► evaluate ─► select_
 
 | Task | Fungsi | Pool |
 | :--- | :--- | :--- |
-| `build_features` | SQL DuckDB dari `effort_cell_month`: lag, rata-rata bergerak, fitur waktu dan lokasi; uji kebocoran ringan | `duckdb_heavy` |
+| `build_features` | Spark SQL/DataFrame dari `effort_cell_month` (window function): lag, rata-rata bergerak, fitur waktu dan lokasi; uji kebocoran ringan | `spark_heavy` |
 | `train` | latih satu model per instance (LR, RF, XGBoost) pada sampel train, tuning dengan time-series CV, simpan artefak | `ml_heavy` (1 slot) |
 | `evaluate` | MAE, RMSE, R² untuk semua model dan tiga baseline pada validation dan test; per tahun dan kelompok sel; importansi fitur | `ml_heavy` |
 | `select_best` | pilih model dari metrik validation, tulis `config.json` | - |
@@ -90,7 +90,7 @@ build_features ─► train (dipetakan per model) ─► evaluate ─► select_
 
 ### Umum
 - Task memanggil fungsi Python dari paket `app.pipeline` (terpasang di image Airflow) lewat `@task`; CLI `python -m app.pipeline` tetap ada untuk uji manual.
-- Pool dibuat saat bootstrap image (`airflow pool set`): `zenodo_download` (2), `duckdb_heavy` (2), `ml_heavy` (1); nilai slot dari env agar bisa disesuaikan dengan server (RAM server ~6 GB, jadi `duckdb_heavy` dan `ml_heavy` tidak boleh berjalan bersamaan secara berlebihan).
+- Pool dibuat saat bootstrap image (`airflow pool set`): `zenodo_download` (2), `spark_heavy` (1), `ml_heavy` (1); nilai slot dari env agar bisa disesuaikan dengan server (RAM server ~6 GB, jadi `spark_heavy` dan `ml_heavy` tidak boleh berjalan bersamaan secara berlebihan).
 - Pemicu dari FastAPI: `POST /api/pipeline/runs` memicu `gfw_ingest_silver` dengan `conf` `{years, force, keep_raw}`; status dibaca dari Airflow REST API v2 (token JWT).
 - Log task disimpan di volume; ringkasan kualitas per tahun ditulis ke `data/silver/_quality/` dan ditampilkan di halaman `/pipeline` dashboard.
 - Notifikasi kegagalan: callback `on_failure` menulis ke log dan, opsional, webhook (Discord/Slack) lewat env; tidak wajib.
@@ -120,5 +120,5 @@ build_features ─► train (dipetakan per model) ─► evaluate ─► select_
 ## Risiko & Pertanyaan Terbuka
 - Mapped task group dan asset-based scheduling di Airflow 3 belum dicoba di instalasi nyata; perilakunya diverifikasi di versi yang dipin, dan bila bermasalah fallback ke satu DAG dengan `TriggerDagRunOperator`.
 - Gold dari tahun parsial bisa menyesatkan; dashboard menampilkan rentang tahun yang tersedia dari `/api/meta` dan banner bila data tidak lengkap.
-- Tiga pool dan batas slot (2, 2, 1) adalah tebakan awal; disesuaikan setelah mengukur memori pada tahun terbesar (2023–2024) dan pada pelatihan model.
+- Tiga pool dan batas slot (2, 1, 1) adalah tebakan awal; disesuaikan setelah mengukur memori pada tahun terbesar (2023–2024) dan pada pelatihan model.
 - `gfw_train` bergantung pada library ML (scikit-learn, XGBoost) di image Airflow; ukuran image bertambah dan versi dipin saat implementasi.

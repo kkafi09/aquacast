@@ -145,13 +145,13 @@
     </div>
     <div class="tags">
       <span class="tag">pool zenodo_download · 2</span>
-      <span class="tag">pool duckdb_heavy · 2</span>
+      <span class="tag">pool spark_heavy · 1</span>
       <span class="tag">pool ml_heavy · 1</span>
       <span class="tag">DAG tipis, logika di app.pipeline</span>
     </div>
   </section>
 
-  <div class="link"><svg viewBox="0 0 14 18"><path d="M7 0v14M2 10l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><em>fungsi Python + DuckDB</em></div>
+  <div class="link"><svg viewBox="0 0 14 18"><path d="M7 0v14M2 10l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><em>fungsi Python + PySpark</em></div>
 
   <section class="layer" style="--c: var(--a-c2)">
     <h2>3 · Data lake <span>volume server · <code>data/</code></span></h2>
@@ -165,7 +165,7 @@
   </section>
 
   <div class="side" style="margin: 2px 0">
-    <div class="link"><svg viewBox="0 0 14 18"><path d="M7 0v14M2 10l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><em>query read-only (DuckDB)</em></div>
+    <div class="link"><svg viewBox="0 0 14 18"><path d="M7 0v14M2 10l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><em>baca Parquet (pyarrow)</em></div>
     <div class="asset">trigger + status<br>REST API v2 (JWT)</div>
     <div class="link"><svg viewBox="0 0 14 18"><path d="M7 18V4M2 8l5-6 5 6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><em>FastAPI memicu DAG 1</em></div>
   </div>
@@ -175,7 +175,7 @@
     <div class="row r4">
       <div class="box"><b>Router</b><small>validasi Pydantic, status code</small></div>
       <div class="box"><b>Service</b><small>aturan bisnis, tanpa objek HTTP</small></div>
-      <div class="box"><b>Repository</b><small>SQL DuckDB atas Parquet gold</small></div>
+      <div class="box"><b>Repository</b><small>pyarrow atas Parquet gold</small></div>
       <div class="box"><b>Domain</b><small>schemas, errors, cache TTL</small></div>
     </div>
     <div class="tags">
@@ -188,16 +188,16 @@
   <div class="link"><svg viewBox="0 0 14 18"><path d="M7 0v14M2 10l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><em>JSON · OpenAPI → tipe TypeScript</em></div>
 
   <section class="layer" style="--c: var(--a-c5)">
-    <h2>5 · Dashboard AquaCast <span>TanStack SPA · publik, tanpa login</span></h2>
+    <h2>5 · Dashboard AquaCast <span>Streamlit · publik, tanpa login</span></h2>
     <div class="row r3">
-      <div class="box"><b>Router + Query</b><small>filter di URL, cache fetch</small></div>
+      <div class="box"><b>Halaman Streamlit</b><small>filter di query params, st.cache_data</small></div>
       <div class="box"><b>Table + Chart</b><small>tren, musiman, aktual vs prediksi, metrik model</small></div>
-      <div class="box"><b>Peta panas</b><small>MapLibre, grid 1°</small></div>
+      <div class="box"><b>Peta panas</b><small>pydeck, sel 0,1° / 1°</small></div>
     </div>
     <div class="tags">
       <span class="tag">/ KPI</span><span class="tag">/tren</span><span class="tag">/negara</span>
       <span class="tag">/peta</span><span class="tag">/prediksi</span><span class="tag">/model</span><span class="tag">/pipeline</span>
-      <span class="tag">shadcn/ui · Plus Jakarta Sans</span>
+      <span class="tag">Streamlit · Plotly · pydeck</span>
     </div>
   </section>
 
@@ -214,7 +214,7 @@
     </div>
     <div class="row r4" style="margin-top:8px">
       <div class="box"><b>backend</b><small>FastAPI</small></div>
-      <div class="box"><b>frontend</b><small>nginx + SPA</small></div>
+      <div class="box"><b>dashboard</b><small>Streamlit :8501</small></div>
       <div class="box"><b>airflow</b><small>api-server, scheduler, dag-processor</small></div>
       <div class="box"><b>postgres</b><small>metadata Airflow, internal</small></div>
     </div>
