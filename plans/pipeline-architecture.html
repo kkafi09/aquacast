@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arsitektur Pipeline</title>
+<style>
+  :root {
+    --a-fg: var(--foreground, #1c1b19);
+    --a-muted: var(--muted-foreground, #6b6860);
+    --a-card: var(--card, #ffffff);
+    --a-border: var(--border, #d9d6cf);
+    --a-c1: var(--chart-1, #2f6fed);
+    --a-c2: var(--chart-2, #1f9d77);
+    --a-c3: var(--chart-3, #d9822b);
+    --a-c4: var(--chart-4, #8a5cf5);
+    --a-c5: var(--chart-5, #d6456b);
+    --a-radius: var(--radius, 10px);
+    font-family: var(--font-sans, "Plus Jakarta Sans", system-ui, sans-serif);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--a-fg); }
+  code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 10.5px;
+    background: color-mix(in srgb, var(--a-fg) 7%, transparent); padding: 1px 4px; border-radius: 4px; }
+  .dag {
+    border: 1px solid var(--a-border); border-left: 4px solid var(--c);
+    border-radius: var(--a-radius); padding: 12px 14px 14px;
+    background: color-mix(in srgb, var(--c) 5%, transparent);
+  }
+  .dag > h2 {
+    margin: 0 0 4px; font-size: 11px; font-weight: 700; letter-spacing: .08em;
+    text-transform: uppercase; color: var(--c);
+  }
+  .dag > p { margin: 0 0 10px; font-size: 11.5px; color: var(--a-muted); line-height: 1.4; }
+  .group {
+    border: 1.5px dashed color-mix(in srgb, var(--c) 55%, transparent);
+    border-radius: 8px; padding: 10px; position: relative;
+  }
+  .group > .gl {
+    position: absolute; top: -9px; left: 10px; font-size: 10px; font-weight: 700;
+    padding: 0 6px; color: var(--c); background: var(--a-bg, var(--background, #fff));
+  }
+  .steps { display: grid; gap: 6px; }
+  .s4 { grid-template-columns: repeat(4, 1fr); }
+  .s5 { grid-template-columns: repeat(5, 1fr); }
+  .step {
+    background: var(--a-card); border: 1px solid var(--a-border); border-radius: 8px;
+    padding: 8px 9px; font-size: 11.5px; line-height: 1.4; position: relative;
+  }
+  .step .n { font-size: 10px; font-weight: 700; color: var(--c); letter-spacing: .05em; }
+  .step b { display: block; font-size: 12.5px; margin: 1px 0 3px; }
+  .step small { display: block; color: var(--a-muted); font-size: 10.8px; }
+  .pill {
+    display: inline-block; font-size: 9.5px; font-weight: 700; padding: 1px 6px;
+    border-radius: 999px; margin: 4px 3px 0 0;
+    border: 1px solid color-mix(in srgb, var(--c) 40%, transparent);
+    color: var(--c); background: color-mix(in srgb, var(--c) 10%, transparent);
+  }
+  .pill.bad { --c: var(--a-c5); }
+  .store {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 0;
+    font-size: 11px; color: var(--a-muted);
+  }
+  .store span.k { font-weight: 700; text-transform: uppercase; font-size: 9.5px; letter-spacing: .06em; }
+  .store code { background: color-mix(in srgb, var(--a-c2) 14%, transparent); }
+  .down { text-align: center; color: var(--a-muted); font-size: 10.5px; padding: 3px 0; line-height: 1.2; }
+  .down svg { width: 14px; height: 16px; display: block; margin: 0 auto 1px; }
+  .evt {
+    text-align: center; font-size: 11px; font-weight: 700; color: var(--a-c3);
+    border: 1px dashed var(--a-c3); border-radius: 8px; padding: 6px 8px; margin: 2px auto;
+    max-width: 440px;
+  }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .panel {
+    background: var(--a-card); border: 1px solid var(--a-border); border-radius: 8px;
+    padding: 9px 11px; font-size: 11.5px; line-height: 1.45;
+  }
+  .panel h3 { margin: 0 0 5px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--a-muted); }
+  .panel ul { margin: 0; padding-left: 16px; }
+  .panel li { margin: 2px 0; }
+  @media (max-width: 600px) {
+    .s4, .s5, .grid2 { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 420px) {
+    .s4, .s5, .grid2 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<section class="dag" style="--c: var(--a-c1)">
+  <h2>DAG 1 · gfw_ingest_silver</h2>
+  <p>Manual atau lewat REST API · <code>schedule=None</code> · <code>max_active_runs=1</code> · param <code>years</code>, <code>force</code>, <code>keep_raw</code></p>
+
+  <div class="steps" style="grid-template-columns:1fr;margin-bottom:10px">
+    <div class="step"><span class="n">0 · resolve_years</span><b>Tentukan tahun dan ambil metadata</b>
+      <small>Validasi parameter, baca daftar file, ukuran, dan md5 dari API Zenodo (<code>ZENODO_RECORD_ID</code>).</small></div>
+  </div>
+
+  <div class="group">
+    <span class="gl">× 13 tahun, paralel (mapped task group)</span>
+    <div class="steps s4">
+      <div class="step"><span class="n">1 · ingest</span><b>Unduh &amp; ekstrak</b>
+        <small>Unduh resumable → cek md5 dan <code>testzip</code> → ekstrak 12 CSV → cek header vs skema JSON → tulis manifest.</small>
+        <span class="pill">pool zenodo_download</span><span class="pill">retry ×3</span>
+      </div>
+      <div class="step"><span class="n">2 · silver</span><b>CSV → Parquet</b>
+        <small><code>read_csv</code> DuckDB, paksa tipe, validasi (null, negatif, <code>fishing_hours ≤ hours</code>, lat/lon, duplikat). Baris gagal dipisah.</small>
+        <span class="pill">pool duckdb_heavy</span><span class="pill">retry ×1</span>
+      </div>
+      <div class="step"><span class="n">3 · profile</span><b>Profil data</b>
+        <small>Baris per bulan, null per kolom, min/maks/rata-rata jam, jumlah flag dan geartype unik, total jam.</small>
+        <span class="pill">pool duckdb_heavy</span>
+      </div>
+      <div class="step"><span class="n">4 · cleanup_raw</span><b>Bersihkan</b>
+        <small>Hapus CSV mentah bila <code>keep_raw=false</code>. Bisa diunduh ulang dari Zenodo.</small>
+      </div>
+    </div>
+    <div class="store"><span class="k">artefak</span>
+      <code>_download/*.part</code> → <code>raw/YYYY/*.csv</code> + <code>raw/manifest.json</code> →
+      <code>silver/year=/month=/*.parquet</code> + <code>silver/_rejected/</code> →
+      <code>_reports/profile/YYYY.json</code>
+    </div>
+  </div>
+
+  <div class="down"><svg viewBox="0 0 14 16"><path d="M7 0v12M2 8l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>semua tahun selesai (trigger_rule all_done)</div>
+
+  <div class="steps" style="grid-template-columns:1fr">
+    <div class="step"><span class="n">5 · publish_silver</span><b>Ringkas run dan keluarkan event</b>
+      <small>Tulis ringkasan tahun sukses dan gagal. Event asset dikeluarkan <b style="display:inline;font-size:inherit">sekali</b> bila minimal satu tahun sukses.</small></div>
+  </div>
+</section>
+
+<div class="down"><svg viewBox="0 0 14 16"><path d="M7 0v12M2 8l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></div>
+<div class="evt">asset: silver_parquet</div>
+<div class="down"><svg viewBox="0 0 14 16"><path d="M7 0v12M2 8l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></div>
+
+<section class="dag" style="--c: var(--a-c2)">
+  <h2>DAG 2 · gfw_gold</h2>
+  <p>Terpicu asset <code>silver_parquet</code> atau manual · dapat dijalankan ulang tanpa ingest</p>
+
+  <div class="steps s5">
+    <div class="step"><span class="n">1 · build_gold</span><b>Agregasi</b>
+      <small>DuckDB atas seluruh silver. Tulis ke direktori sementara.</small>
+      <span class="pill">effort_monthly</span><span class="pill">effort_grid</span><span class="pill">effort_flag_yearly</span>
+    </div>
+    <div class="step"><span class="n">2 · quality_gate</span><b>Gerbang kualitas</b>
+      <small>Total <code>fishing_hours</code> gold = silver. Semua tahun silver ada di gold. Gagal → DAG merah.</small>
+    </div>
+    <div class="step"><span class="n">3 · swap</span><b>Tukar atomik</b>
+      <small>Direktori sementara menggantikan <code>gold/</code> hanya bila gate lulus.</small>
+    </div>
+    <div class="step"><span class="n">4 · quality_report</span><b>Laporan</b>
+      <small>Gabung profil, validasi, rekonsiliasi, anomali → <code>quality.json</code> dan <code>quality.md</code>.</small>
+    </div>
+    <div class="step"><span class="n">5 · notify_backend</span><b>Segarkan API</b>
+      <small><code>POST /internal/cache/clear</code> (token admin).</small>
+    </div>
+  </div>
+  <div class="store"><span class="k">artefak</span>
+    <code>gold/*.parquet</code> · <code>_reports/quality.json</code> · <code>_reports/quality.md</code>
+  </div>
+</section>
+
+<div style="height:8px"></div>
+
+<section class="dag" style="--c: var(--a-c4)">
+  <h2>DAG 3 · gfw_release_check</h2>
+  <p>Mingguan · membandingkan versi record di manifest dengan concept DOI Zenodo · hanya notifikasi, tidak mengunduh otomatis → <code>_reports/release.json</code> (banner di dashboard)</p>
+</section>
+
+<div style="height:8px"></div>
+
+<div class="grid2">
+  <div class="panel">
+    <h3>Perilaku saat gagal</h3>
+    <ul>
+      <li>Satu tahun gagal: tahun lain tetap jalan, hanya tahun itu yang diulang.</li>
+      <li>Unduhan putus atau 429: retry dengan backoff, lanjut dari <code>.part</code>.</li>
+      <li>md5 atau zip rusak: unduhan dibuang, task gagal, tidak masuk manifest.</li>
+      <li>Gate gagal: gold lama tetap dipakai, cache tidak dibersihkan.</li>
+    </ul>
+  </div>
+  <div class="panel">
+    <h3>Sifat pipeline</h3>
+    <ul>
+      <li>Idempoten per tahun; <code>force=true</code> untuk memproses ulang.</li>
+      <li>Logika di <code>app.pipeline</code>, DAG hanya mengatur urutan.</li>
+      <li>Disk puncak rendah: ekstrak, olah, hapus per tahun.</li>
+      <li>Gold ringan, dashboard tidak menyentuh data mentah.</li>
+    </ul>
+  </div>
+</div>
+
+</body>
+</html>

@@ -52,13 +52,14 @@ resolve_years ─► [task group per tahun, dipetakan]        ─► publish_sil
 - `schedule` berdasarkan asset `silver_parquet` (Airflow 3), plus bisa dipicu manual.
 
 ```text
-build_gold ─► quality_gate ─► quality_report ─► notify_backend
+build_gold ─► quality_gate ─► swap_gold ─► quality_report ─► notify_backend
 ```
 
 | Task | Fungsi |
 | :--- | :--- |
 | `build_gold` | tabel `effort_monthly`, `effort_grid`, `effort_flag_yearly` dari seluruh silver yang ada; tulis ke direktori sementara lalu ganti nama atomik agar API tidak membaca file setengah jadi |
 | `quality_gate` | rekonsiliasi total `fishing_hours` gold vs silver; semua tahun di silver ada di gold; tidak ada tahun yang diminta tetapi hilang bila run berasal dari ingest penuh. Gagal berarti DAG merah dan **swap atomik tidak dilakukan** |
+| `swap_gold` | tukar atomik direktori sementara menjadi `gold/`, hanya bila gate lulus |
 | `quality_report` | gabungkan profil semua tahun, hasil validasi silver, dan hasil rekonsiliasi gate menjadi `data/_reports/quality.json` (dan `quality.md` untuk dibaca manusia): ringkasan per tahun, anomali (tahun dengan baris ditolak tinggi atau lonjakan nilai), versi record sumber, waktu run. Dibaca API dan ditampilkan di halaman `/pipeline` |
 | `notify_backend` | `POST /internal/cache/clear` (token admin) hanya setelah gate lulus |
 
