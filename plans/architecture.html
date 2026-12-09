@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arsitektur Mancing</title>
+<style>
+  :root {
+    --a-fg: var(--foreground, #1c1b19);
+    --a-muted: var(--muted-foreground, #6b6860);
+    --a-card: var(--card, #ffffff);
+    --a-border: var(--border, #d9d6cf);
+    --a-c1: var(--chart-1, #2f6fed);
+    --a-c2: var(--chart-2, #1f9d77);
+    --a-c3: var(--chart-3, #d9822b);
+    --a-c4: var(--chart-4, #8a5cf5);
+    --a-c5: var(--chart-5, #d6456b);
+    --a-radius: var(--radius, 10px);
+    font-family: var(--font-sans, "Plus Jakarta Sans", system-ui, sans-serif);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--a-fg); }
+  .wrap { display: flex; flex-direction: column; gap: 0; }
+  .layer {
+    border: 1px solid var(--a-border);
+    border-left: 4px solid var(--c);
+    border-radius: var(--a-radius);
+    padding: 12px 14px 14px;
+    background: color-mix(in srgb, var(--c) 5%, transparent);
+  }
+  .layer h2 {
+    margin: 0 0 10px; font-size: 11px; font-weight: 700;
+    letter-spacing: .08em; text-transform: uppercase; color: var(--c);
+    display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  }
+  .layer h2 span { color: var(--a-muted); font-weight: 600; letter-spacing: .02em; text-transform: none; }
+  .row { display: grid; gap: 8px; }
+  .r2 { grid-template-columns: repeat(2, 1fr); }
+  .r3 { grid-template-columns: repeat(3, 1fr); }
+  .r4 { grid-template-columns: repeat(4, 1fr); }
+  .box {
+    background: var(--a-card); border: 1px solid var(--a-border);
+    border-radius: 8px; padding: 9px 10px; font-size: 12px; line-height: 1.4;
+  }
+  .box b { display: block; font-size: 12.5px; margin-bottom: 2px; }
+  .box small { color: var(--a-muted); font-size: 11px; display: block; }
+  .box code, .flow code {
+    font-family: var(--font-mono, ui-monospace, monospace); font-size: 10.5px;
+    background: color-mix(in srgb, var(--a-fg) 7%, transparent);
+    padding: 1px 4px; border-radius: 4px;
+  }
+  .flow {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    font-size: 11.5px; margin-top: 8px; color: var(--a-muted);
+  }
+  .step {
+    background: var(--a-card); border: 1px solid var(--a-border);
+    border-radius: 999px; padding: 3px 9px; font-weight: 600; color: var(--a-fg);
+    font-size: 11px;
+  }
+  .arrow { color: var(--a-muted); }
+  .link {
+    display: flex; flex-direction: column; align-items: center;
+    padding: 2px 0; color: var(--a-muted); font-size: 10.5px; line-height: 1.2;
+  }
+  .link svg { width: 14px; height: 18px; display: block; }
+  .link em { font-style: normal; margin-top: 1px; text-align: center; }
+  .side {
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+    gap: 8px;
+  }
+  .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .tag {
+    font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--c) 40%, transparent);
+    color: var(--c); background: color-mix(in srgb, var(--c) 10%, transparent);
+  }
+  .asset {
+    font-size: 11px; text-align: center; color: var(--a-c3); font-weight: 700;
+    border: 1px dashed var(--a-c3); border-radius: 8px; padding: 6px 8px;
+  }
+  @media (max-width: 560px) {
+    .r3, .r4 { grid-template-columns: 1fr 1fr; }
+    .side { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <section class="layer" style="--c: var(--a-c1)">
+    <h2>1 · Sumber <span>publik, tanpa kredensial</span></h2>
+    <div class="row r2">
+      <div class="box"><b>Zenodo 14982712</b><small>Global Fishing Watch · AIS fishing effort v3.0 · CC BY-NC 4.0</small></div>
+      <div class="box"><b>13 zip CSV, 2012–2024</b><small>fleet-monthly, sel 0,1° · ~1,1 GB · 12 CSV per tahun</small></div>
+    </div>
+  </section>
+
+  <div class="link"><svg viewBox="0 0 14 18"><path d="M7 0v14M2 10l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><em>unduh + verifikasi md5</em></div>
+
+  <section class="layer" style="--c: var(--a-c3)">
+    <h2>2 · Orkestrasi <span>Airflow 3.x · LocalExecutor · Postgres (metadata)</span></h2>
+    <div class="row r3">
+      <div class="box">
+        <b>DAG 1 · gfw_ingest_silver</b>
+        <small>manual / REST API · param <code>years</code> <code>force</code> <code>keep_raw</code></small>
+        <div class="flow" style="margin-top:6px">
+          <span class="step">ingest</span><span class="arrow">›</span>
+          <span class="step">silver</span><span class="arrow">›</span>
+          <span class="step">profile</span><span class="arrow">›</span>
+          <span class="step">cleanup</span>
+        </div>
+        <small style="margin-top:6px">13 tahun paralel, retry, pool</small>
+      </div>
+      <div class="box">
+        <b>DAG 2 · gfw_gold</b>
+        <small>terpicu asset <code>silver_parquet</code></small>
+        <div class="flow" style="margin-top:6px">
+          <span class="step">build_gold</span><span class="arrow">›</span>
+          <span class="step">quality_gate</span><span class="arrow">›</span>
+          <span class="step">report</span><span class="arrow">›</span>
+          <span class="step">notify</span>
+        </div>
+        <small style="margin-top:6px">swap atomik, cache dibersihkan</small>
+      </div>
+      <div class="box">
+        <b>DAG 3 · gfw_release_check</b>
+        <small>mingguan</small>
+        <div class="flow" style="margin-top:6px">
+          <span class="step">cek versi Zenodo</span>
+        </div>
+        <small style="margin-top:6px">hanya notifikasi dan banner</small>
+      </div>
+    </div>
+    <div class="tags">
+      <span class="tag">pool zenodo_download · 2</span>
+      <span class="tag">pool duckdb_heavy · 2</span>
+      <span class="tag">DAG tipis, logika di app.pipeline</span>
+    </div>
+  </section>
+
+  <div class="link"><svg viewBox="0 0 14 18"><path d="M7 0v14M2 10l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><em>fungsi Python + DuckDB</em></div>
+
+  <section class="layer" style="--c: var(--a-c2)">
+    <h2>3 · Data lake <span>volume server · <code>data/</code></span></h2>
+    <div class="row r4">
+      <div class="box"><b>raw</b><small>CSV hasil ekstrak, dihapus setelah silver</small></div>
+      <div class="box"><b>silver</b><small>Parquet zstd, partisi <code>year/month</code>, baris ditolak dipisah</small></div>
+      <div class="box"><b>gold</b><small>agregat: bulanan, grid 1°, flag per tahun</small></div>
+      <div class="box"><b>_reports</b><small>profil, kualitas, rilis (JSON, MD)</small></div>
+    </div>
+    <div class="flow"><span class="step">raw</span><span class="arrow">›</span><span class="step">silver</span><span class="arrow">›</span><span class="step">gold</span><span class="arrow">· idempoten per tahun</span></div>
+  </section>
+
+  <div class="side" style="margin: 2px 0">
+    <div class="link"><svg viewBox="0 0 14 18"><path d="M7 0v14M2 10l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><em>query read-only (DuckDB)</em></div>
+    <div class="asset">trigger + status<br>REST API v2 (JWT)</div>
+    <div class="link"><svg viewBox="0 0 14 18"><path d="M7 18V4M2 8l5-6 5 6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><em>FastAPI memicu DAG 1</em></div>
+  </div>
+
+  <section class="layer" style="--c: var(--a-c4)">
+    <h2>4 · Serving <span>FastAPI · arsitektur berlapis</span></h2>
+    <div class="row r4">
+      <div class="box"><b>Router</b><small>validasi Pydantic, status code</small></div>
+      <div class="box"><b>Service</b><small>aturan bisnis, tanpa objek HTTP</small></div>
+      <div class="box"><b>Repository</b><small>SQL DuckDB atas Parquet gold</small></div>
+      <div class="box"><b>Domain</b><small>schemas, errors, cache TTL</small></div>
+    </div>
+    <div class="tags">
+      <span class="tag">/api/overview</span><span class="tag">/trends</span><span class="tag">/flags</span>
+      <span class="tag">/gears</span><span class="tag">/map</span><span class="tag">/meta</span><span class="tag">/pipeline/report</span>
+      <span class="tag">/internal/cache/clear · token admin</span>
+    </div>
+  </section>
+
+  <div class="link"><svg viewBox="0 0 14 18"><path d="M7 0v14M2 10l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><em>JSON · OpenAPI → tipe TypeScript</em></div>
+
+  <section class="layer" style="--c: var(--a-c5)">
+    <h2>5 · Dashboard <span>TanStack SPA · publik, tanpa login</span></h2>
+    <div class="row r3">
+      <div class="box"><b>Router + Query</b><small>filter di URL, cache fetch</small></div>
+      <div class="box"><b>Table + Chart</b><small>ranking negara, tren, distribusi</small></div>
+      <div class="box"><b>Peta panas</b><small>MapLibre, grid 1°</small></div>
+    </div>
+    <div class="tags">
+      <span class="tag">/ KPI</span><span class="tag">/tren</span><span class="tag">/negara</span>
+      <span class="tag">/peta</span><span class="tag">/pipeline</span>
+      <span class="tag">shadcn/ui · Plus Jakarta Sans</span>
+    </div>
+  </section>
+
+  <div class="link"><svg viewBox="0 0 14 18"><path d="M7 0v14M2 10l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><em>dikirim lewat CI/CD</em></div>
+
+  <section class="layer" style="--c: var(--a-muted)">
+    <h2>6 · Deploy <span>branch dev → development · main → production</span></h2>
+    <div class="flow" style="margin-top:0">
+      <span class="step">GitHub Actions</span><span class="arrow">›</span>
+      <span class="step">test</span><span class="arrow">›</span>
+      <span class="step">Docker Hub</span><span class="arrow">›</span>
+      <span class="step">webhook</span><span class="arrow">›</span>
+      <span class="step">Coolify</span>
+    </div>
+    <div class="row r4" style="margin-top:8px">
+      <div class="box"><b>backend</b><small>FastAPI</small></div>
+      <div class="box"><b>frontend</b><small>nginx + SPA</small></div>
+      <div class="box"><b>airflow</b><small>api-server, scheduler, dag-processor</small></div>
+      <div class="box"><b>postgres</b><small>metadata Airflow, internal</small></div>
+    </div>
+    <small style="display:block;margin-top:8px;color:var(--a-muted);font-size:11px">Backend dan Airflow berbagi satu volume <code>data/</code>; komunikasi antar service lewat jaringan Docker internal.</small>
+  </section>
+
+</div>
+</body>
+</html>
