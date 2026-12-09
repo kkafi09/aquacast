@@ -14,7 +14,7 @@ Server pengembangan hanya ~6 GB RAM (±3 GB tersedia), jadi cakupan dipangkas:
 | Pengembangan memakai 2012–2016 (≈ 210 MB zip); run penuh 2012–2024 hanya di akhir | iterasi cepat dan aman memori |
 | Testing minimal: hanya satu tes anti-kebocoran ML (pytest) dan `ruff`; selebihnya pemeriksaan manual dan gate saat pipeline berjalan | tanpa tes DAG, tes UI, atau e2e |
 | 2 DAG (`gfw_pipeline`, `gfw_train`), tanpa asset dan tanpa jadwal berkala | lebih sedikit fitur Airflow 3 yang belum dicoba |
-| Tanpa FastAPI; dashboard membaca Parquet langsung | satu kontainer dan satu lapisan lebih sedikit |
+| Tanpa FastAPI; dashboard terhubung langsung ke PostgreSQL | satu kontainer dan satu lapisan lebih sedikit |
 | Coolify dan CI/CD ditunda; demo lewat `docker-compose` lokal | tidak butuh server |
 | Model: baseline, Linear Regression, XGBoost; Random Forest ditunda | lebih ringan di memori dan waktu |
 
@@ -22,10 +22,11 @@ Server pengembangan hanya ~6 GB RAM (±3 GB tersedia), jadi cakupan dipangkas:
 
 | Layer | Pilihan | Catatan |
 | :--- | :--- | :--- |
-| Processing | **PySpark** (mode lokal) + Parquet | sesuai proposal; berjalan di Airflow dengan konfigurasi hemat |
-| Orkestrasi | **Airflow 3.x** (`airflow standalone`, coba SQLite dulu) | DAG memanggil paket `pipeline`; Postgres bila SQLite tidak cukup |
-| Machine learning | scikit-learn (Linear Regression), XGBoost | dilatih dan dievaluasi di DAG `gfw_train`; prediksi disimpan sebagai Parquet |
-| Dashboard | **Streamlit** (AquaCast), Plotly, pydeck, pyarrow | sesuai proposal; membaca Parquet read-only |
+| Processing | **PySpark** (mode lokal) + Parquet | sesuai proposal; silver dan tabel fitur tetap Parquet |
+| Database hasil | **PostgreSQL** (schema `gold`, `ml`, `ops`) | gold, metrik, prediksi, dan laporan; satu instance juga melayani metadata Airflow |
+| Orkestrasi | **Airflow 3.x** | DAG memanggil paket `pipeline`; metadata di PostgreSQL |
+| Machine learning | scikit-learn (Linear Regression), XGBoost | dilatih dan dievaluasi di DAG `gfw_train`; hasil dimuat ke schema `ml` |
+| Dashboard | **Streamlit** (AquaCast), Plotly, pydeck, SQLAlchemy | sesuai proposal; membaca PostgreSQL dengan peran baca-saja |
 | Menjalankan | Docker, `docker-compose` lokal | branch `dev` / `main` |
 
 ## Index plan
@@ -71,10 +72,11 @@ Server pengembangan hanya ~6 GB RAM (±3 GB tersedia), jadi cakupan dipangkas:
 3. Data diunduh dari Zenodo record 14982712 (fleet monthly) oleh task `ingest` di Airflow. Publik, tanpa kredensial; md5 resmi dipakai untuk verifikasi. Salinan lokal sudah ada di `data/_download/`.
 4. **Mode hemat** (lihat di atas): FastAPI dibuang, Coolify dan CI/CD ditunda, testing minimal, 2 DAG, 2012–2016 untuk pengembangan.
 5. Dashboard tanpa login, read-only.
+6. **Hasil untuk dashboard disimpan di PostgreSQL** dan Streamlit terhubung langsung ke sana. Silver, tabel fitur, dan artefak model tetap berkas (Parquet dan joblib).
 
 ## Pertanyaan terbuka
 
 - Patch version Airflow 3.x dan library lain dipin saat implementasi.
 - Pembagian tahun train/validation/test dan perlakuan 2024 (plan 007) disepakati kelompok.
 - Memori Spark pada 2023–2024 belum diukur; run penuh baru dilakukan di akhir.
-- Apakah `airflow standalone` dengan SQLite cukup untuk Airflow 3 belum diverifikasi.
+- Ukuran tabel hasil di PostgreSQL (khususnya `ml.predictions_cell`) dan throughput JDBC belum diukur.

@@ -52,14 +52,22 @@ Validasi hyperparameter memakai expanding-window time-series CV (Bergmeir & Ben�
 ### Artefak dan penyajian
 ```text
 data/models/<run_id>/
-├── model_<nama>.*        # artefak model (joblib / json XGBoost)
-├── metrics.json          # MAE, RMSE, R² per model, per tahun, per kelompok sel
-├── feature_importance.json
-├── config.json           # pembagian data, parameter, versi library, versi record sumber
-└── predictions.parquet   # test + 2024 + 1 bulan ke depan (Jan 2025), semua model
-data/models/current -> <run_id>   # penunjuk model aktif, diganti atomik
+├── model_<nama>.*        # artefak model (joblib / json XGBoost), hanya dipakai pipeline
+├── metrics.json          # salinan metrik untuk audit
+└── config.json           # pembagian data, parameter, versi library, versi record sumber
 ```
-- Prediksi **dihitung di muka** oleh DAG dan disimpan sebagai Parquet; dashboard Streamlit hanya membaca (pyarrow). Image dashboard tidak memuat scikit-learn, XGBoost, atau Spark, jadi tetap ringan.
+Hasil untuk dashboard disimpan di PostgreSQL (schema `ml`, dimuat ke `ml_next` lalu ditukar atomik, lihat plan 002 dan 006):
+
+| Tabel | Isi |
+| :--- | :--- |
+| `ml.model_runs` | run, konfigurasi split, model terpilih, `is_current`, versi record sumber |
+| `ml.model_metrics` | MAE, RMSE, R² per model (dan tiga baseline), per tahun, per kelompok sel; skala asli dan log |
+| `ml.feature_importance` | importansi fitur per model |
+| `ml.predictions_series` | aktual vs prediksi **semua model dan baseline**, diagregasi per bulan (dan per kelompok sel) |
+| `ml.predictions_cell` | aktual vs prediksi per sel 0,1° × bulan untuk **model terpilih saja**: test 2023, 2024 (provisional), dan bulan ke depan (Jan 2025) |
+
+- Prediksi **dihitung di muka** oleh DAG; dashboard hanya menjalankan `SELECT`. Image dashboard tidak memuat scikit-learn, XGBoost, atau Spark.
+- `predictions_cell` hanya untuk model terpilih dan sel aktif agar ukurannya terkendali (jumlah baris dihitung dulu: sel aktif × sekitar 25 bulan; bila terlalu besar untuk RAM server, dibatasi ke sel dengan effort di atas ambang atau ke bounding box).
 - Prediksi "bulan berikutnya" untuk Januari 2025 memakai model terpilih dan data sampai Desember 2024 (provisional); diberi label jelas di dashboard.
 
 ### Orkestrasi
@@ -72,7 +80,7 @@ DAG 2 `gfw_train` didefinisikan di [plan 006](006-airflow-dags.md): `build_featu
 - [ ] Pelatihan LR dan XGBoost dengan sampel dan time-series CV
 - [ ] Evaluasi MAE/RMSE/R² dengan pengurai per tahun dan kelompok sel
 - [ ] Importansi fitur
-- [ ] Penulisan artefak, `predictions.parquet`, dan penunjuk `current` atomik
+- [ ] Penulisan artefak model dan pemuatan hasil ke schema `ml` (metrik, importansi, prediksi) lalu swap atomik
 - [ ] Jalankan end-to-end pada subset kecil (2012–2016) sebelum data penuh; periksa metrik manual
 - [ ] Ukur memori dan waktu pada data penuh, catat di plan ini
 

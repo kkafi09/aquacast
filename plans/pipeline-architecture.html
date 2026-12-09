@@ -119,7 +119,7 @@
     <div class="store"><span class="k">artefak</span>
       <code>_download/*.part</code> → <code>raw/YYYY/*.csv</code> + <code>raw/manifest.json</code> →
       <code>silver/year=/month=/*.parquet</code> + <code>silver/_rejected/</code> →
-      <code>_reports/profile/YYYY.json</code>
+      tabel <code>ops.profile</code>
     </div>
   </div>
 
@@ -127,22 +127,22 @@
 
   <div class="steps s4">
     <div class="step"><span class="n">5 · build_gold</span><b>Agregasi</b>
-      <small>Spark atas seluruh silver, tulis ke direktori sementara.</small>
+      <small>Spark atas seluruh silver. Lima agregat ditulis ke PostgreSQL schema <code>gold_next</code> (JDBC); <code>effort_cell_month</code> ke Parquet.</small>
       <span class="pill">effort_monthly</span><span class="pill">effort_grid</span><span class="pill">effort_flag_yearly</span><span class="pill">effort_cell_month</span><span class="pill">seasonality</span><span class="pill">anomaly</span>
       <span class="pill">pool heavy</span>
     </div>
     <div class="step"><span class="n">6 · quality_gate</span><b>Gerbang kualitas</b>
-      <small>Total <code>fishing_hours</code> gold = silver. Semua tahun silver ada di gold. Gagal → DAG merah, gold lama tetap dipakai.</small>
+      <small>Total <code>fishing_hours</code> silver = <code>gold_next</code>. Semua tahun silver ada. Gagal → DAG merah, schema <code>gold</code> lama tetap dipakai.</small>
     </div>
     <div class="step"><span class="n">7 · swap_gold</span><b>Tukar atomik</b>
-      <small>Direktori sementara menggantikan <code>gold/</code> dan <code>gold/_VERSION</code> ditulis (dashboard memakainya sebagai kunci cache).</small>
+      <small>Satu transaksi: <code>gold_next</code> → <code>gold</code> (rename schema) dan baris baru di <code>ops.data_version</code> (kunci cache dashboard).</small>
     </div>
     <div class="step"><span class="n">8 · quality_report</span><b>Laporan</b>
-      <small>Gabung profil, validasi, rekonsiliasi → <code>quality.json</code>, <code>quality.md</code>, <code>last_run.json</code>.</small>
+      <small>Gabung profil, validasi, rekonsiliasi → <code>ops.quality_report</code>, <code>ops.run_summary</code>, dan <code>quality.md</code>.</small>
     </div>
   </div>
   <div class="store"><span class="k">artefak</span>
-    <code>gold/*.parquet</code> · <code>gold/_VERSION</code> · <code>_reports/quality.json</code> · <code>_reports/last_run.json</code>
+    PostgreSQL <code>gold.*</code> · <code>ops.data_version</code> · <code>ops.quality_report</code> · <code>ops.run_summary</code> · <code>gold/effort_cell_month/*.parquet</code>
   </div>
 </section>
 
@@ -168,14 +168,14 @@
       <small>Dari metrik validation; test dilaporkan sekali.</small>
     </div>
     <div class="step"><span class="n">5 · publish</span><b>Publikasi</b>
-      <small><code>predictions.parquet</code> dan penunjuk <code>models/current</code> diganti atomik.</small>
+      <small>Muat <code>ml_next</code> (COPY) lalu rename jadi <code>ml</code>; baris baru di <code>ops.data_version</code>.</small>
     </div>
   </div>
   <div class="store"><span class="k">split</span>
     <code>train 2012–2020</code> · <code>val 2021–2022</code> · <code>test 2023</code> · <code>2024 provisional, di luar evaluasi</code>
   </div>
   <div class="store"><span class="k">artefak</span>
-    <code>models/&lt;run_id&gt;/model_*</code> · <code>metrics.json</code> · <code>feature_importance.json</code> · <code>predictions.parquet</code>
+    <code>models/&lt;run_id&gt;/model_*</code> (berkas) · PostgreSQL <code>ml.model_metrics</code> · <code>ml.feature_importance</code> · <code>ml.predictions_series</code> · <code>ml.predictions_cell</code>
   </div>
 </section>
 
@@ -185,10 +185,10 @@
   <div class="panel">
     <h3>Perilaku saat gagal</h3>
     <ul>
-      <li>Satu tahun gagal: tahun lain tetap jalan, gold dibangun dari tahun yang sukses, tahun gagal tercatat di <code>last_run.json</code>.</li>
+      <li>Satu tahun gagal: tahun lain tetap jalan, gold dibangun dari tahun yang sukses, tahun gagal tercatat di <code>ops.run_summary</code>.</li>
       <li>Unduhan putus atau 429: retry dengan backoff, lanjut dari <code>.part</code>.</li>
       <li>md5 atau zip rusak: unduhan dibuang, task gagal, tidak masuk manifest.</li>
-      <li>Gate gagal: gold lama dan <code>_VERSION</code> tidak berubah.</li>
+      <li>Gate gagal: schema <code>gold</code> lama dan <code>ops.data_version</code> tidak berubah.</li>
     </ul>
   </div>
   <div class="panel">

@@ -136,17 +136,17 @@
   <div class="link"><svg viewBox="0 0 14 18"><path d="M7 0v14M2 10l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><em>fungsi Python (PySpark, sklearn, XGBoost)</em></div>
 
   <section class="layer" style="--c: var(--a-c2)">
-    <h2>3 · Data lake <span>volume bersama · <code>data/</code></span></h2>
+    <h2>3 · Penyimpanan <span>PostgreSQL (hasil) · volume <code>data/</code> (berkas)</span></h2>
     <div class="row r4">
-      <div class="box"><b>raw</b><small>CSV hasil ekstrak, dihapus setelah silver</small></div>
-      <div class="box"><b>silver</b><small>Parquet zstd, partisi <code>year/month</code>, baris ditolak dipisah</small></div>
-      <div class="box"><b>gold</b><small>agregat: bulanan, grid, flag, sel-bulan, musiman, anomali; <code>_VERSION</code></small></div>
-      <div class="box"><b>models, _reports</b><small>artefak, prediksi, metrik; profil dan kualitas</small></div>
+      <div class="box"><b>raw · silver</b><small>CSV sementara; Parquet zstd dipartisi <code>year/month</code>, plus fitur dan model</small></div>
+      <div class="box"><b>gold: effort_cell_month</b><small>Parquet; tabel sel 0,1° × bulan untuk fitur ML</small></div>
+      <div class="box"><b>PostgreSQL: gold</b><small>agregat bulanan, grid, flag, musiman, anomali; swap schema atomik</small></div>
+      <div class="box"><b>PostgreSQL: ml, ops</b><small>metrik, prediksi, laporan kualitas, <code>data_version</code></small></div>
     </div>
     <div class="flow"><span class="step">raw</span><span class="arrow">›</span><span class="step">silver</span><span class="arrow">›</span><span class="step">gold</span><span class="arrow">· idempoten per tahun</span></div>
   </section>
 
-  <div class="link"><svg viewBox="0 0 14 18"><path d="M7 0v14M2 10l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><em>baca Parquet read-only (pyarrow), kunci cache dari _VERSION</em></div>
+  <div class="link"><svg viewBox="0 0 14 18"><path d="M7 0v14M2 10l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><em>SELECT read-only (dashboard_ro), kunci cache dari ops.data_version</em></div>
 
   <section class="layer" style="--c: var(--a-c5)">
     <h2>4 · Dashboard AquaCast <span>Streamlit · tanpa login · tanpa API perantara</span></h2>
@@ -166,7 +166,7 @@
   <section class="layer" style="--c: var(--a-muted)">
     <h2>5 · Menjalankan <span>mode hemat</span></h2>
     <div class="row r3">
-      <div class="box"><b>airflow</b><small>standalone; metadata SQLite (atau PostgreSQL)</small></div>
+      <div class="box"><b>airflow</b><small>metadata di PostgreSQL (database airflow)</small></div>
       <div class="box"><b>dashboard</b><small>Streamlit :8501</small></div>
       <div class="box"><b>volume data/</b><small>bersama Airflow (tulis) dan dashboard (baca)</small></div>
     </div>

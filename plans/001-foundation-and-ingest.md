@@ -20,20 +20,21 @@ mancing/
 │   │   ├── zenodo.py         # metadata record, unduh resumable, verifikasi md5
 │   │   ├── ingest.py  silver.py  gold.py  features.py  train.py
 │   │   └── shared/           # config, spark session, schema
+│   ├── sql/                  # DDL PostgreSQL: schema gold, ml, ops, peran
 │   ├── tests/                # hanya tes anti-kebocoran ML (plan 007)
 │   └── pyproject.toml        # uv, ruff
 ├── airflow/
 │   ├── dags/                 # DAG tipis, logika tetap di pipeline/
 │   └── Dockerfile            # Airflow 3 + JDK 17 + PySpark + paket pipeline
 ├── dashboard/                # Streamlit, lihat plan 004
-├── docker-compose.yml        # lokal: airflow, dashboard (+ postgres bila SQLite tidak cukup)
-├── data/                     # gitignored; raw/ silver/ gold/ models/ _reports/
+├── docker-compose.yml        # lokal: postgres, airflow, dashboard
+├── data/                     # gitignored; raw/ silver/ gold/effort_cell_month/ models/ (hasil serving ada di PostgreSQL)
 ├── plans/
 └── AGENTS.md
 ```
 
 - Package manager: `uv`. Lint dan format: `ruff`. Test: `pytest` hanya untuk satu tes anti-kebocoran ML (plan 007); selebihnya diverifikasi dengan pemeriksaan saat pipeline berjalan.
-- Config via `pydantic-settings` (`DATA_DIR`, `SPARK_DRIVER_MEMORY`, `SPARK_LOCAL_CORES`, `SPARK_SHUFFLE_PARTITIONS`).
+- Config via `pydantic-settings` (`DATA_DIR`, `DATABASE_URL`, `SPARK_DRIVER_MEMORY`, `SPARK_LOCAL_CORES`, `SPARK_SHUFFLE_PARTITIONS`).
 - Sumber: **Zenodo record 14982712**, "Global AIS-based Apparent Fishing Effort Dataset" v3.0.0 (Global Fishing Watch, 2025-03-11). Publik, tanpa autentikasi. Lisensi **CC BY-NC 4.0** (non-komersial, wajib sitasi; lihat README plan).
 - Hanya dataset **fleet monthly**, 2012–2024. Record memuat 48 file; yang dipakai hanya 15:
   - 13 zip `fleet-monthly-csvs-10-v3-YYYY.zip` (total ~1,1 GB), resolusi sel 0,1°
@@ -61,7 +62,8 @@ Zip 2012 diunduh dan diperiksa:
 - [ ] Inisialisasi git, branch `dev` dan `main`
 - [ ] Scaffold `pipeline/` dengan `uv init`, PySpark, pydantic-settings (PySpark dan JDK hanya di image Airflow; image dashboard tidak memuat Spark)
 - [ ] Konfigurasi ruff (pytest hanya untuk tes di plan 007)
-- [ ] `docker-compose.yml` lokal: Airflow (coba `airflow standalone` dengan SQLite dulu, tambah Postgres bila ada masalah penguncian) + dashboard + volume `data/` bersama
+- [ ] `docker-compose.yml` lokal: PostgreSQL (database `airflow` dan `mancing`), Airflow, dashboard; volume `data/` hanya untuk Airflow
+- [ ] `pipeline/sql/`: DDL schema `gold`, `ml`, `ops`, peran `pipeline_writer` dan `dashboard_ro`, dijalankan saat bootstrap
 - [ ] `pipeline/zenodo.py`: baca metadata record, unduh resumable dengan retry, verifikasi md5
 - [ ] Implement `pipeline/ingest.py` (unduh, verifikasi, ekstrak, cek skema) dan CLI `python -m pipeline ingest [--year YYYY]`
 - [ ] Tulis manifest; cek idempotensi dengan menjalankan ingest dua kali (manual)
