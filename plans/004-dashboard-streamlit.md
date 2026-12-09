@@ -1,63 +1,62 @@
 # 004 — Dashboard Streamlit (AquaCast)
 
 **Status:** Pending Review
-**Bergantung pada:** 003 (kontrak API); halaman prediksi dan model juga bergantung pada 007
+**Bergantung pada:** 002 (gold); halaman Prediksi dan Model bergantung pada 007
 
 ## Konteks & Tujuan
-Antarmuka interaktif AquaCast (Tujuan 4 proposal): peta fishing effort, tren temporal, filter lokasi dan periode, prediksi effort bulan berikutnya, dan perbandingan aktual vs prediksi. Memakai **Streamlit**, sesuai proposal Kelompok 7.
+Antarmuka interaktif AquaCast (Tujuan 4 proposal): peta fishing effort, tren temporal, filter lokasi dan periode, prediksi effort bulan berikutnya, dan perbandingan aktual vs prediksi. Memakai **Streamlit**, membaca Parquet langsung (tanpa FastAPI).
 
-Non-goals: autentikasi, penyuntingan data, aplikasi mobile.
-
-Catatan: standar UI kplan untuk React (shadcn/ui, app shell kustom, larangan kontrol native) tidak berlaku untuk Streamlit dan tidak dipakai di plan ini.
+Non-goals: autentikasi, penyuntingan data, deploy publik (ditunda, plan 005).
 
 ## Spesifikasi Teknis
 
-- Direktori `dashboard/` (menggantikan `frontend/`), Python, dikelola `uv`, lint `ruff`.
-- Streamlit multipage (`st.navigation`), data diambil dari **FastAPI** lewat `httpx` ke `API_URL` (jaringan internal). Streamlit tidak membaca Parquet langsung, sehingga aturan bisnis dan batas ukuran respons tetap di plan 003.
-- Cache: `st.cache_data` dengan TTL pendek; tombol "muat ulang" menghapus cache. Setelah pipeline selesai, backend membersihkan cache-nya sendiri (plan 003).
-- Grafik: Plotly. Peta panas: pydeck (`HexagonLayer`/`GridLayer`) atau Plotly density map, dipilih saat implementasi berdasarkan performa pada jumlah sel yang dikembalikan API.
-- Tema lewat `.streamlit/config.toml`; font Plus Jakarta Sans bila didukung versi Streamlit yang dipin (diverifikasi saat implementasi, jika tidak, font bawaan).
-- Filter global di sidebar: rentang tahun, flag, geartype. Pilihan disimpan di `st.query_params` agar tautan bisa dibagikan.
+- Direktori `dashboard/`, Python, `uv`, lint `ruff`. Dependensi: streamlit, pyarrow, pandas, plotly, pydeck. **Tanpa** Spark, scikit-learn, atau XGBoost.
+- Dua lapisan sederhana:
+  - `dashboard/src/dashboard/data/`: fungsi pembaca Parquet (`pyarrow.dataset` dengan filter partisi dan pemilihan kolom), batas jumlah baris, dan agregasi ringan. Tidak ada kode Streamlit di sini.
+  - `dashboard/src/dashboard/pages/`: halaman Streamlit yang memanggil fungsi di atas.
+- Volume `data/` dipasang **read-only**.
+- Cache: `st.cache_data` dengan kunci menyertakan isi `gold/_VERSION` dan `models/current/config.json`; ketika DAG menulis versi baru, cache otomatis tidak terpakai.
+- Grafik Plotly. Peta panas pydeck (`GridLayer`/`HexagonLayer`) atau Plotly density map, dipilih saat implementasi berdasarkan performa.
+- Tema lewat `.streamlit/config.toml`; font Plus Jakarta Sans bila didukung versi yang dipin.
+- Filter global di sidebar: rentang tahun, flag, geartype; disimpan di `st.query_params` agar tautan bisa dibagikan.
 
 ### Halaman
 
 | Halaman | Isi |
 | :--- | :--- |
-| **Ringkasan** | strip 6 KPI (`st.metric`: total fishing hours, total hours, jumlah flag aktif, flag teratas, geartype teratas, rasio fishing), banner status pipeline dan versi dataset, tren bulanan, distribusi geartype |
+| **Ringkasan** | strip 6 KPI (`st.metric`: total fishing hours, total hours, jumlah flag aktif, flag teratas, geartype teratas, rasio fishing), tren bulanan, distribusi geartype, ranking negara (tabel dengan sort) |
 | **Tren** | tren bulanan dan tahunan, pola musiman, penanda anomali antar periode (RQ1) |
 | **Peta** | peta panas fishing effort, filter tahun dan geartype, batas bounding box (RQ1) |
-| **Negara** | tabel ranking flag dengan sort dan paginasi |
-| **Prediksi** | prediksi effort bulan berikutnya (RQ2): grafik aktual vs prediksi per model, peta sel 0,1° (aktual / prediksi / galat), forecast Jan 2025 berlabel provisional |
+| **Prediksi** | prediksi effort bulan berikutnya (RQ2): aktual vs prediksi per model, peta sel 0,1° (aktual / prediksi / galat), forecast bulan berikutnya berlabel provisional |
 | **Model** | perbandingan model (RQ3): tabel MAE/RMSE/R² bersama baseline, rincian per tahun dan kelompok sel, importansi fitur, konfigurasi split |
-| **Pipeline** | status run terakhir, laporan kualitas data per tahun (profil dan anomali), banner bila ada versi baru dataset |
+| **Pipeline** | laporan kualitas data per tahun (profil dan anomali) dan ringkasan run terakhir dari `data/_reports/`, tautan ke UI Airflow |
 
-- Footer dan halaman Model selalu menampilkan batasan: yang ditampilkan adalah apparent fishing effort hasil estimasi model dari sinyal AIS (bukan hasil tangkapan), alat bantu analisis (bukan pendeteksi illegal fishing atau pengukur stok ikan), kapal tanpa AIS tidak tercakup, data 2024 provisional, dan lisensi CC BY-NC 4.0 beserta sitasi dataset.
-- Setiap halaman punya state loading (`st.spinner`), kosong, dan galat (pesan ringkas bila API tidak tersedia).
+- Footer dan halaman Model selalu menampilkan batasan: yang ditampilkan adalah apparent fishing effort hasil estimasi model dari sinyal AIS (bukan hasil tangkapan), alat bantu analisis (bukan pendeteksi illegal fishing atau pengukur stok ikan), kapal tanpa AIS tidak tercakup, data 2024 provisional, serta lisensi CC BY-NC 4.0 dan sitasi dataset.
+- Setiap halaman menangani keadaan loading (`st.spinner`), data kosong (mis. pipeline atau model belum dijalankan, dengan petunjuk perintahnya), dan galat baca.
+- Gold dari tahun parsial (mode pengembangan 2012–2016) menampilkan rentang tahun yang tersedia di banner.
 
-### Deploy
-- Image `python:3.12-slim`, `streamlit run`, port 8501, user non-root, `HEALTHCHECK` ke `/_stcore/health`.
-- Di belakang Traefik Coolify; WebSocket Streamlit harus diteruskan (diverifikasi saat deploy).
-- Env: `API_URL` (alias internal backend).
+### Menjalankan
+- `docker-compose` lokal (plan 001): image `python:3.12-slim`, `streamlit run`, port 8501, user non-root, `HEALTHCHECK` ke `/_stcore/health`.
 
 ## Checklist
-- [ ] Scaffold `dashboard/` (`uv`, Streamlit, Plotly, pydeck, httpx), tema, `.streamlit/config.toml`
-- [ ] Klien API tipis dengan penanganan galat dan cache
-- [ ] Halaman Ringkasan dengan 6 KPI
-- [ ] Halaman Tren, Peta, Negara, Pipeline
-- [ ] Halaman Prediksi dan Model (setelah plan 007 dan endpoint `predictions/*`)
+- [ ] Scaffold `dashboard/` (`uv`, Streamlit, Plotly, pydeck, pyarrow), tema, `.streamlit/config.toml`
+- [ ] Lapisan `data/`: pembaca gold, laporan, dan prediksi dengan batas baris dan kunci cache versi
+- [ ] Halaman Ringkasan, Tren, Peta, Pipeline
+- [ ] Halaman Prediksi dan Model (setelah plan 007)
 - [ ] Footer batasan dan sitasi dataset
-- [ ] Dockerfile dan healthcheck
-- [ ] Uji klien API dan fungsi pemformat (pytest); uji halaman dengan `streamlit.testing.v1.AppTest`
+- [ ] Dockerfile dan service di `docker-compose.yml`
 
-## Verifikasi & Acceptance
-- `ruff check` dan `pytest` lulus; `AppTest` memuat tiap halaman tanpa exception pada API palsu.
+## Verifikasi & Acceptance (manual)
+- Setiap halaman dibuka dan tidak menampilkan exception, termasuk saat `data/gold` atau `models` belum ada (pesan petunjuk).
 - Mengubah filter memperbarui data dan `st.query_params`; membuka tautan yang sama memulihkan filter.
-- Peta dengan jumlah sel terbesar yang diizinkan API dirender dalam waktu yang dapat diterima (diukur dan dicatat di plan ini).
+- Menjalankan ulang DAG `gfw_pipeline` mengganti `gold/_VERSION` dan dashboard menampilkan data baru tanpa restart.
+- Peta pada jumlah sel terbesar yang diizinkan dirender dalam waktu yang dapat diterima (diukur dan dicatat di plan ini).
 - Batasan dan sitasi tampil di semua halaman.
-- Tampilan dicek di lebar desktop dan layar sempit.
+- `ruff check` lulus.
 
 ## Risiko & Pertanyaan Terbuka
-- Streamlit menjalankan ulang skrip pada setiap interaksi; cache dan batas ukuran respons API wajib agar tetap responsif.
-- Peta dengan banyak titik berat di sisi browser; API membatasi jumlah sel per bounding box dan menurunkan resolusi bila terlalu besar.
-- Dukungan font kustom dan WebSocket di belakang Traefik tergantung versi; diverifikasi saat implementasi.
-- Streamlit bersifat satu proses dengan sesi per pengguna; cukup untuk demo dan tugas, bukan untuk beban publik besar.
+- Streamlit menjalankan ulang skrip pada setiap interaksi; pembacaan Parquet harus difilter di sisi partisi dan di-cache.
+- Peta dengan banyak titik berat di browser; lapisan data membatasi sel per bounding box dan menurunkan resolusi bila terlalu besar.
+- Tanpa API, dashboard terikat pada tata letak berkas Parquet; perubahan skema gold harus diikuti di lapisan `data/`.
+- Dukungan font kustom bergantung versi Streamlit; diverifikasi saat implementasi.
+- Satu proses dengan sesi per pengguna; cukup untuk demo dan tugas.

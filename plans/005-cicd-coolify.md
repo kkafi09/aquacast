@@ -1,6 +1,8 @@
 # 005 — CI/CD & Coolify
 
-**Status:** Pending Review
+**Status:** Ditunda (mode hemat)
+
+> Catatan: ditunda sampai ada server dan kebutuhan deploy publik. Isi di bawah ditulis sebelum FastAPI dibuang (plan 003 dibatalkan) dan sebelum mode hemat, jadi bagian backend/FE/webhook perlu direvisi saat plan ini diaktifkan. Untuk sekarang demo berjalan lewat `docker-compose` lokal (plan 001).
 **Bergantung pada:** 003, 004
 
 ## Konteks & Tujuan

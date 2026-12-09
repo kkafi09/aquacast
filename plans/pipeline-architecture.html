@@ -89,8 +89,8 @@
 <body>
 
 <section class="dag" style="--c: var(--a-c1)">
-  <h2>DAG 1 · gfw_ingest_silver</h2>
-  <p>Manual atau lewat REST API · <code>schedule=None</code> · <code>max_active_runs=1</code> · param <code>years</code>, <code>force</code>, <code>keep_raw</code></p>
+  <h2>DAG 1 · gfw_pipeline</h2>
+  <p>Manual (UI atau CLI) · <code>schedule=None</code> · <code>max_active_runs=1</code> · param <code>years</code> (default 2012–2016), <code>force</code>, <code>keep_raw</code>, <code>start_at</code> (<code>ingest</code> | <code>gold</code>)</p>
 
   <div class="steps" style="grid-template-columns:1fr;margin-bottom:10px">
     <div class="step"><span class="n">0 · resolve_years</span><b>Tentukan tahun dan ambil metadata</b>
@@ -98,19 +98,19 @@
   </div>
 
   <div class="group">
-    <span class="gl">× 13 tahun (unduh 2 paralel, Spark 1 slot, mapped task group)</span>
+    <span class="gl">per tahun (unduh 2 paralel, Spark 1 slot, mapped task group)</span>
     <div class="steps s4">
       <div class="step"><span class="n">1 · ingest</span><b>Unduh &amp; ekstrak</b>
         <small>Unduh resumable → cek md5 dan <code>testzip</code> → ekstrak 12 CSV → cek header vs skema JSON → tulis manifest.</small>
-        <span class="pill">pool zenodo_download</span><span class="pill">retry ×3</span>
+        <span class="pill">pool zenodo_download · 2</span><span class="pill">retry ×3</span>
       </div>
       <div class="step"><span class="n">2 · silver</span><b>CSV → Parquet</b>
         <small><code>spark.read.csv</code> skema eksplisit, validasi (null, negatif, <code>fishing_hours ≤ hours</code>, lat/lon, duplikat). Baris gagal dipisah.</small>
-        <span class="pill">pool spark_heavy</span><span class="pill">retry ×1</span>
+        <span class="pill">pool heavy · 1</span><span class="pill">retry ×1</span>
       </div>
       <div class="step"><span class="n">3 · profile</span><b>Profil data</b>
-        <small>Baris per bulan, null per kolom, min/maks/rata-rata jam, jumlah flag dan geartype unik, total jam.</small>
-        <span class="pill">pool spark_heavy</span>
+        <small>Baris per bulan, null per kolom, min/maks/rata-rata jam, jumlah flag dan geartype unik.</small>
+        <span class="pill">pool heavy</span>
       </div>
       <div class="step"><span class="n">4 · cleanup_raw</span><b>Bersihkan</b>
         <small>Hapus CSV mentah bila <code>keep_raw=false</code>. Bisa diunduh ulang dari Zenodo.</small>
@@ -123,72 +123,52 @@
     </div>
   </div>
 
-  <div class="down"><svg viewBox="0 0 14 16"><path d="M7 0v12M2 8l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>semua tahun selesai (trigger_rule all_done)</div>
+  <div class="down"><svg viewBox="0 0 14 16"><path d="M7 0v12M2 8l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>semua tahun selesai (trigger_rule all_done, minimal satu tahun sukses)</div>
 
-  <div class="steps" style="grid-template-columns:1fr">
-    <div class="step"><span class="n">5 · publish_silver</span><b>Ringkas run dan keluarkan event</b>
-      <small>Tulis ringkasan tahun sukses dan gagal. Event asset dikeluarkan <b style="display:inline;font-size:inherit">sekali</b> bila minimal satu tahun sukses.</small></div>
-  </div>
-</section>
-
-<div class="down"><svg viewBox="0 0 14 16"><path d="M7 0v12M2 8l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></div>
-<div class="evt">asset: silver_parquet</div>
-<div class="down"><svg viewBox="0 0 14 16"><path d="M7 0v12M2 8l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></div>
-
-<section class="dag" style="--c: var(--a-c2)">
-  <h2>DAG 2 · gfw_gold</h2>
-  <p>Terpicu asset <code>silver_parquet</code> atau manual · dapat dijalankan ulang tanpa ingest</p>
-
-  <div class="steps s5">
-    <div class="step"><span class="n">1 · build_gold</span><b>Agregasi</b>
-      <small>Spark atas seluruh silver. Tulis ke direktori sementara.</small>
+  <div class="steps s4">
+    <div class="step"><span class="n">5 · build_gold</span><b>Agregasi</b>
+      <small>Spark atas seluruh silver, tulis ke direktori sementara.</small>
       <span class="pill">effort_monthly</span><span class="pill">effort_grid</span><span class="pill">effort_flag_yearly</span><span class="pill">effort_cell_month</span><span class="pill">seasonality</span><span class="pill">anomaly</span>
+      <span class="pill">pool heavy</span>
     </div>
-    <div class="step"><span class="n">2 · quality_gate</span><b>Gerbang kualitas</b>
-      <small>Total <code>fishing_hours</code> gold = silver. Semua tahun silver ada di gold. Gagal → DAG merah.</small>
+    <div class="step"><span class="n">6 · quality_gate</span><b>Gerbang kualitas</b>
+      <small>Total <code>fishing_hours</code> gold = silver. Semua tahun silver ada di gold. Gagal → DAG merah, gold lama tetap dipakai.</small>
     </div>
-    <div class="step"><span class="n">3 · swap</span><b>Tukar atomik</b>
-      <small>Direktori sementara menggantikan <code>gold/</code> hanya bila gate lulus.</small>
+    <div class="step"><span class="n">7 · swap_gold</span><b>Tukar atomik</b>
+      <small>Direktori sementara menggantikan <code>gold/</code> dan <code>gold/_VERSION</code> ditulis (dashboard memakainya sebagai kunci cache).</small>
     </div>
-    <div class="step"><span class="n">4 · quality_report</span><b>Laporan</b>
-      <small>Gabung profil, validasi, rekonsiliasi, anomali → <code>quality.json</code> dan <code>quality.md</code>.</small>
-    </div>
-    <div class="step"><span class="n">5 · notify_backend</span><b>Segarkan API</b>
-      <small><code>POST /internal/cache/clear</code> (token admin).</small>
+    <div class="step"><span class="n">8 · quality_report</span><b>Laporan</b>
+      <small>Gabung profil, validasi, rekonsiliasi → <code>quality.json</code>, <code>quality.md</code>, <code>last_run.json</code>.</small>
     </div>
   </div>
   <div class="store"><span class="k">artefak</span>
-    <code>gold/*.parquet</code> · <code>_reports/quality.json</code> · <code>_reports/quality.md</code>
+    <code>gold/*.parquet</code> · <code>gold/_VERSION</code> · <code>_reports/quality.json</code> · <code>_reports/last_run.json</code>
   </div>
 </section>
 
-<div style="height:8px"></div>
-
-<div class="down"><svg viewBox="0 0 14 16"><path d="M7 0v12M2 8l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></div>
-<div class="evt">asset: gold_ready</div>
-<div class="down"><svg viewBox="0 0 14 16"><path d="M7 0v12M2 8l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></div>
+<div class="down"><svg viewBox="0 0 14 16"><path d="M7 0v12M2 8l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>dipicu manual setelah DAG 1 selesai</div>
 
 <section class="dag" style="--c: var(--a-c5)">
-  <h2>DAG 3 · gfw_train</h2>
-  <p>Terpicu asset <code>gold_ready</code> atau manual · param <code>models</code>, <code>train_end</code>, <code>val_end</code>, <code>test_end</code>, <code>sample_rows</code>, <code>seed</code> · detail di plan 007</p>
+  <h2>DAG 2 · gfw_train</h2>
+  <p>Manual · param <code>models</code> (default lr, xgb), <code>train_end</code>, <code>val_end</code>, <code>test_end</code>, <code>sample_rows</code>, <code>seed</code> · detail di plan 007</p>
   <div class="steps s5">
     <div class="step"><span class="n">1 · build_features</span><b>Fitur</b>
       <small>Spark SQL dari <code>effort_cell_month</code>: lag t, t−1, t−2, rata-rata bergerak, bulan, lat/lon. Target: <code>fishing_hours</code> t+1.</small>
-      <span class="pill">pool spark_heavy</span>
+      <span class="pill">pool heavy</span>
     </div>
     <div class="step"><span class="n">2 · train</span><b>Latih per model</b>
-      <small>Linear Regression, Random Forest, XGBoost pada sampel train; time-series CV.</small>
-      <span class="pill">pool ml_heavy · 1</span>
+      <small>Linear Regression dan XGBoost pada sampel train; time-series CV.</small>
+      <span class="pill">pool heavy</span>
     </div>
     <div class="step"><span class="n">3 · evaluate</span><b>Evaluasi</b>
       <small>MAE, RMSE, R² vs 3 baseline; per tahun dan kelompok sel; importansi fitur.</small>
-      <span class="pill">pool ml_heavy</span>
+      <span class="pill">pool heavy</span>
     </div>
     <div class="step"><span class="n">4 · select_best</span><b>Pilih model</b>
       <small>Dari metrik validation; test dilaporkan sekali.</small>
     </div>
     <div class="step"><span class="n">5 · publish</span><b>Publikasi</b>
-      <small><code>predictions.parquet</code>, penunjuk <code>models/current</code> atomik, lalu bersihkan cache API.</small>
+      <small><code>predictions.parquet</code> dan penunjuk <code>models/current</code> diganti atomik.</small>
     </div>
   </div>
   <div class="store"><span class="k">split</span>
@@ -201,30 +181,23 @@
 
 <div style="height:8px"></div>
 
-<section class="dag" style="--c: var(--a-c4)">
-  <h2>DAG 4 · gfw_release_check</h2>
-  <p>Mingguan · membandingkan versi record di manifest dengan concept DOI Zenodo · hanya notifikasi, tidak mengunduh otomatis → <code>_reports/release.json</code> (banner di dashboard)</p>
-</section>
-
-<div style="height:8px"></div>
-
 <div class="grid2">
   <div class="panel">
     <h3>Perilaku saat gagal</h3>
     <ul>
-      <li>Satu tahun gagal: tahun lain tetap jalan, hanya tahun itu yang diulang.</li>
+      <li>Satu tahun gagal: tahun lain tetap jalan, gold dibangun dari tahun yang sukses, tahun gagal tercatat di <code>last_run.json</code>.</li>
       <li>Unduhan putus atau 429: retry dengan backoff, lanjut dari <code>.part</code>.</li>
       <li>md5 atau zip rusak: unduhan dibuang, task gagal, tidak masuk manifest.</li>
-      <li>Gate gagal: gold lama tetap dipakai, cache tidak dibersihkan.</li>
+      <li>Gate gagal: gold lama dan <code>_VERSION</code> tidak berubah.</li>
     </ul>
   </div>
   <div class="panel">
-    <h3>Sifat pipeline</h3>
+    <h3>Mode hemat</h3>
     <ul>
-      <li>Idempoten per tahun; <code>force=true</code> untuk memproses ulang.</li>
-      <li>Logika di <code>app.pipeline</code>, DAG hanya mengatur urutan.</li>
-      <li>Disk puncak rendah: ekstrak, olah, hapus per tahun.</li>
-      <li>Gold ringan, dashboard tidak menyentuh data mentah.</li>
+      <li>Pool <code>heavy</code> 1 slot: Spark dan pelatihan tidak pernah berjalan bersamaan (RAM ~6 GB).</li>
+      <li>Pengembangan 2012–2016; run penuh di akhir.</li>
+      <li>Tanpa asset, jadwal, atau API pemicu.</li>
+      <li>Logika di paket <code>pipeline</code>, DAG hanya mengatur urutan.</li>
     </ul>
   </div>
 </div>

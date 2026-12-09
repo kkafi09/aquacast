@@ -40,14 +40,14 @@ Validasi hyperparameter memakai expanding-window time-series CV (Bergmeir & Ben�
 
 ### Model
 - **Baseline (wajib):** naif (`bulan t` sebagai prediksi t+1), musiman naif (nilai bulan yang sama tahun lalu), dan rata-rata bergerak 3 bulan. ML hanya bermakna bila mengalahkan baseline.
-- **Linear Regression** (scikit-learn), **Random Forest** (scikit-learn; Breiman, 2001), **XGBoost** (metode `hist`; Chen & Guestrin, 2016).
+- **Linear Regression** (scikit-learn) dan **XGBoost** (metode `hist`; Chen & Guestrin, 2016). **Random Forest ditunda (mode hemat)**: paling berat di memori dan waktu; dapat ditambahkan nanti lewat param `models` tanpa mengubah kode lain.
 - Evaluasi: **MAE, RMSE, R²** pada skala asli dan log, diurai per tahun dan per kelompok sel (effort rendah, sedang, tinggi) agar kekuatan dan kelemahan terlihat. Model terbaik dipilih dari validation; test dilaporkan sekali.
 - Importansi fitur dari model pohon dan permutation importance pada sampel test.
 
 ### Batas memori (server hanya ~6 GB RAM)
 - Tabel fitur ditulis sebagai Parquet dan dibaca bertahap; dtype `float32`.
 - Latih pada **sampel** train yang diambil merata per bulan (target awal ≤ 5 juta baris, disesuaikan setelah mengukur); prediksi pada seluruh test dilakukan per potongan.
-- Pool Airflow `ml_heavy` 1 slot dan `n_jobs` dibatasi sehingga tidak berebut memori dengan Spark (`spark_heavy` juga 1 slot dan keduanya tidak boleh berjalan bersamaan).
+- Pool Airflow `heavy` (1 slot) dipakai bersama Spark, jadi pelatihan tidak berjalan bersamaan dengan pemrosesan Spark; `n_jobs` dibatasi.
 
 ### Artefak dan penyajian
 ```text
@@ -59,27 +59,27 @@ data/models/<run_id>/
 └── predictions.parquet   # test + 2024 + 1 bulan ke depan (Jan 2025), semua model
 data/models/current -> <run_id>   # penunjuk model aktif, diganti atomik
 ```
-- Prediksi **dihitung di muka** oleh DAG dan disimpan sebagai Parquet; backend FastAPI hanya membaca (pyarrow). Backend tidak memuat scikit-learn atau XGBoost, jadi imagenya tetap ringan.
+- Prediksi **dihitung di muka** oleh DAG dan disimpan sebagai Parquet; dashboard Streamlit hanya membaca (pyarrow). Image dashboard tidak memuat scikit-learn, XGBoost, atau Spark, jadi tetap ringan.
 - Prediksi "bulan berikutnya" untuk Januari 2025 memakai model terpilih dan data sampai Desember 2024 (provisional); diberi label jelas di dashboard.
 
 ### Orkestrasi
-DAG 4 `gfw_train` didefinisikan di [plan 006](006-airflow-dags.md): `build_features → train (per model) → evaluate → select_best → publish_predictions → notify_backend`.
+DAG 2 `gfw_train` didefinisikan di [plan 006](006-airflow-dags.md): `build_features → train (per model) → evaluate → select_best → publish_predictions`. Dipicu manual setelah `gfw_pipeline` selesai.
 
 ## Checklist
-- [ ] Tabel `effort_cell_month` dan SQL fitur di `app.pipeline.features` (plan 002 menyediakan tabel dasar)
-- [ ] Uji anti-kebocoran: tidak ada fitur yang memakai data setelah bulan t (diuji pada fixture kecil)
+- [ ] Tabel `effort_cell_month` dan SQL fitur di `pipeline.features` (plan 002 menyediakan tabel dasar)
+- [ ] **Satu-satunya tes otomatis proyek (pytest):** anti-kebocoran, yaitu tidak ada fitur yang memakai data setelah bulan t (fixture kecil)
 - [ ] Baseline (naif, musiman naif, rata-rata bergerak)
-- [ ] Pelatihan LR, RF, XGBoost dengan sampel dan time-series CV
+- [ ] Pelatihan LR dan XGBoost dengan sampel dan time-series CV
 - [ ] Evaluasi MAE/RMSE/R² dengan pengurai per tahun dan kelompok sel
 - [ ] Importansi fitur
 - [ ] Penulisan artefak, `predictions.parquet`, dan penunjuk `current` atomik
-- [ ] Unit test fitur dan metrik; uji end-to-end pada subset kecil (2012–2016) sebelum data penuh
+- [ ] Jalankan end-to-end pada subset kecil (2012–2016) sebelum data penuh; periksa metrik manual
 - [ ] Ukur memori dan waktu pada data penuh, catat di plan ini
 
 ## Verifikasi & Acceptance
 - Tes anti-kebocoran lulus: mengubah data setelah bulan t tidak mengubah fitur baris t.
 - Setiap model dilaporkan bersama ketiga baseline pada set test yang sama.
-- Pembagian train/validation/test tidak tumpang tindih dan berurutan waktu (diuji).
+- Pembagian train/validation/test tidak tumpang tindih dan berurutan waktu (dicek oleh `evaluate` saat run dan dicatat di `config.json`).
 - `metrics.json` memuat MAE, RMSE, R² untuk semua model dan semua tahun test.
 - Run ulang dengan konfigurasi dan seed yang sama menghasilkan metrik yang sama.
 - Dashboard dapat menampilkan aktual vs prediksi untuk 2023 dan label provisional untuk 2024.

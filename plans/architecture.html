@@ -92,133 +92,85 @@
     <h2>1 · Sumber <span>publik, tanpa kredensial</span></h2>
     <div class="row r2">
       <div class="box"><b>Zenodo 14982712</b><small>Global Fishing Watch · AIS fishing effort v3.0 · CC BY-NC 4.0</small></div>
-      <div class="box"><b>13 zip CSV, 2012–2024</b><small>fleet-monthly, sel 0,1° · ~1,1 GB · 12 CSV per tahun</small></div>
+      <div class="box"><b>13 zip CSV, 2012–2024</b><small>fleet-monthly, sel 0,1° · ~1,1 GB · pengembangan memakai 2012–2016</small></div>
     </div>
   </section>
 
   <div class="link"><svg viewBox="0 0 14 18"><path d="M7 0v14M2 10l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><em>unduh + verifikasi md5</em></div>
 
   <section class="layer" style="--c: var(--a-c3)">
-    <h2>2 · Orkestrasi <span>Airflow 3.x · LocalExecutor · Postgres (metadata)</span></h2>
+    <h2>2 · Orkestrasi dan pemrosesan <span>Airflow 3.x · PySpark lokal · pool heavy 1 slot</span></h2>
     <div class="row r2">
       <div class="box">
-        <b>DAG 1 · gfw_ingest_silver</b>
-        <small>manual / REST API · param <code>years</code> <code>force</code> <code>keep_raw</code></small>
+        <b>DAG 1 · gfw_pipeline</b>
+        <small>manual · param <code>years</code> <code>force</code> <code>keep_raw</code> <code>start_at</code></small>
         <div class="flow" style="margin-top:6px">
           <span class="step">ingest</span><span class="arrow">›</span>
           <span class="step">silver</span><span class="arrow">›</span>
           <span class="step">profile</span><span class="arrow">›</span>
-          <span class="step">cleanup</span>
+          <span class="step">gold</span><span class="arrow">›</span>
+          <span class="step">gate</span><span class="arrow">›</span>
+          <span class="step">swap</span>
         </div>
-        <small style="margin-top:6px">13 tahun paralel, retry, pool</small>
+        <small style="margin-top:6px">per tahun, retry, swap atomik</small>
       </div>
       <div class="box">
-        <b>DAG 2 · gfw_gold</b>
-        <small>terpicu asset <code>silver_parquet</code></small>
-        <div class="flow" style="margin-top:6px">
-          <span class="step">build_gold</span><span class="arrow">›</span>
-          <span class="step">quality_gate</span><span class="arrow">›</span>
-          <span class="step">report</span><span class="arrow">›</span>
-          <span class="step">notify</span>
-        </div>
-        <small style="margin-top:6px">swap atomik, cache dibersihkan</small>
-      </div>
-      <div class="box">
-        <b>DAG 3 · gfw_train</b>
-        <small>terpicu asset <code>gold_ready</code></small>
+        <b>DAG 2 · gfw_train</b>
+        <small>manual, setelah DAG 1</small>
         <div class="flow" style="margin-top:6px">
           <span class="step">features</span><span class="arrow">›</span>
           <span class="step">train</span><span class="arrow">›</span>
           <span class="step">evaluate</span><span class="arrow">›</span>
           <span class="step">publish</span>
         </div>
-        <small style="margin-top:6px">LR · RF · XGBoost, prediksi bulan berikutnya</small>
-      </div>
-      <div class="box">
-        <b>DAG 4 · gfw_release_check</b>
-        <small>mingguan</small>
-        <div class="flow" style="margin-top:6px">
-          <span class="step">cek versi Zenodo</span>
-        </div>
-        <small style="margin-top:6px">hanya notifikasi dan banner</small>
+        <small style="margin-top:6px">LR · XGBoost, prediksi bulan berikutnya</small>
       </div>
     </div>
     <div class="tags">
       <span class="tag">pool zenodo_download · 2</span>
-      <span class="tag">pool spark_heavy · 1</span>
-      <span class="tag">pool ml_heavy · 1</span>
-      <span class="tag">DAG tipis, logika di app.pipeline</span>
+      <span class="tag">pool heavy · 1</span>
+      <span class="tag">DAG tipis, logika di paket pipeline</span>
     </div>
   </section>
 
-  <div class="link"><svg viewBox="0 0 14 18"><path d="M7 0v14M2 10l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><em>fungsi Python + PySpark</em></div>
+  <div class="link"><svg viewBox="0 0 14 18"><path d="M7 0v14M2 10l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><em>fungsi Python (PySpark, sklearn, XGBoost)</em></div>
 
   <section class="layer" style="--c: var(--a-c2)">
-    <h2>3 · Data lake <span>volume server · <code>data/</code></span></h2>
+    <h2>3 · Data lake <span>volume bersama · <code>data/</code></span></h2>
     <div class="row r4">
       <div class="box"><b>raw</b><small>CSV hasil ekstrak, dihapus setelah silver</small></div>
       <div class="box"><b>silver</b><small>Parquet zstd, partisi <code>year/month</code>, baris ditolak dipisah</small></div>
-      <div class="box"><b>gold</b><small>agregat: bulanan, grid 1°, flag per tahun</small></div>
-      <div class="box"><b>_reports</b><small>profil, kualitas, rilis; models: artefak, prediksi</small></div>
+      <div class="box"><b>gold</b><small>agregat: bulanan, grid, flag, sel-bulan, musiman, anomali; <code>_VERSION</code></small></div>
+      <div class="box"><b>models, _reports</b><small>artefak, prediksi, metrik; profil dan kualitas</small></div>
     </div>
     <div class="flow"><span class="step">raw</span><span class="arrow">›</span><span class="step">silver</span><span class="arrow">›</span><span class="step">gold</span><span class="arrow">· idempoten per tahun</span></div>
   </section>
 
-  <div class="side" style="margin: 2px 0">
-    <div class="link"><svg viewBox="0 0 14 18"><path d="M7 0v14M2 10l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><em>baca Parquet (pyarrow)</em></div>
-    <div class="asset">trigger + status<br>REST API v2 (JWT)</div>
-    <div class="link"><svg viewBox="0 0 14 18"><path d="M7 18V4M2 8l5-6 5 6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><em>FastAPI memicu DAG 1</em></div>
-  </div>
-
-  <section class="layer" style="--c: var(--a-c4)">
-    <h2>4 · Serving <span>FastAPI · arsitektur berlapis</span></h2>
-    <div class="row r4">
-      <div class="box"><b>Router</b><small>validasi Pydantic, status code</small></div>
-      <div class="box"><b>Service</b><small>aturan bisnis, tanpa objek HTTP</small></div>
-      <div class="box"><b>Repository</b><small>pyarrow atas Parquet gold</small></div>
-      <div class="box"><b>Domain</b><small>schemas, errors, cache TTL</small></div>
-    </div>
-    <div class="tags">
-      <span class="tag">/api/overview</span><span class="tag">/trends</span><span class="tag">/flags</span>
-      <span class="tag">/gears</span><span class="tag">/map</span><span class="tag">/meta</span><span class="tag">/predictions</span><span class="tag">/pipeline/report</span>
-      <span class="tag">/internal/cache/clear · token admin</span>
-    </div>
-  </section>
-
-  <div class="link"><svg viewBox="0 0 14 18"><path d="M7 0v14M2 10l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><em>JSON · OpenAPI → tipe TypeScript</em></div>
+  <div class="link"><svg viewBox="0 0 14 18"><path d="M7 0v14M2 10l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><em>baca Parquet read-only (pyarrow), kunci cache dari _VERSION</em></div>
 
   <section class="layer" style="--c: var(--a-c5)">
-    <h2>5 · Dashboard AquaCast <span>Streamlit · publik, tanpa login</span></h2>
+    <h2>4 · Dashboard AquaCast <span>Streamlit · tanpa login · tanpa API perantara</span></h2>
     <div class="row r3">
+      <div class="box"><b>Lapisan data</b><small>pembaca Parquet dengan filter partisi dan batas baris</small></div>
       <div class="box"><b>Halaman Streamlit</b><small>filter di query params, st.cache_data</small></div>
-      <div class="box"><b>Table + Chart</b><small>tren, musiman, aktual vs prediksi, metrik model</small></div>
-      <div class="box"><b>Peta panas</b><small>pydeck, sel 0,1° / 1°</small></div>
+      <div class="box"><b>Plotly · pydeck</b><small>tren, musiman, peta panas, aktual vs prediksi</small></div>
     </div>
     <div class="tags">
-      <span class="tag">/ KPI</span><span class="tag">/tren</span><span class="tag">/negara</span>
-      <span class="tag">/peta</span><span class="tag">/prediksi</span><span class="tag">/model</span><span class="tag">/pipeline</span>
-      <span class="tag">Streamlit · Plotly · pydeck</span>
+      <span class="tag">Ringkasan</span><span class="tag">Tren</span><span class="tag">Peta</span>
+      <span class="tag">Prediksi</span><span class="tag">Model</span><span class="tag">Pipeline</span>
     </div>
   </section>
 
-  <div class="link"><svg viewBox="0 0 14 18"><path d="M7 0v14M2 10l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><em>dikirim lewat CI/CD</em></div>
+  <div class="link"><svg viewBox="0 0 14 18"><path d="M7 0v14M2 10l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><em>dijalankan lewat docker-compose lokal</em></div>
 
   <section class="layer" style="--c: var(--a-muted)">
-    <h2>6 · Deploy <span>branch dev → development · main → production</span></h2>
-    <div class="flow" style="margin-top:0">
-      <span class="step">GitHub Actions</span><span class="arrow">›</span>
-      <span class="step">test</span><span class="arrow">›</span>
-      <span class="step">Docker Hub</span><span class="arrow">›</span>
-      <span class="step">webhook</span><span class="arrow">›</span>
-      <span class="step">Coolify</span>
-    </div>
-    <div class="row r4" style="margin-top:8px">
-      <div class="box"><b>backend</b><small>FastAPI</small></div>
+    <h2>5 · Menjalankan <span>mode hemat</span></h2>
+    <div class="row r3">
+      <div class="box"><b>airflow</b><small>standalone; metadata SQLite (atau PostgreSQL)</small></div>
       <div class="box"><b>dashboard</b><small>Streamlit :8501</small></div>
-      <div class="box"><b>airflow</b><small>api-server, scheduler, dag-processor</small></div>
-      <div class="box"><b>postgres</b><small>metadata Airflow, internal</small></div>
+      <div class="box"><b>volume data/</b><small>bersama Airflow (tulis) dan dashboard (baca)</small></div>
     </div>
-    <small style="display:block;margin-top:8px;color:var(--a-muted);font-size:11px">Backend dan Airflow berbagi satu volume <code>data/</code>; komunikasi antar service lewat jaringan Docker internal.</small>
+    <small style="display:block;margin-top:8px;color:var(--a-muted);font-size:11px">Ditunda: Coolify, Traefik, CI/CD. Dibatalkan: FastAPI. Random Forest ditunda.</small>
   </section>
 
 </div>

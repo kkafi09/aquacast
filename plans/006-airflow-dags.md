@@ -4,121 +4,88 @@
 **Bergantung pada:** 001 (ingest), 002 (fungsi silver dan gold)
 
 ## Konteks & Tujuan
-Menentukan berapa DAG yang dibuat, tanggung jawab masing-masing, dan cara memicu serta mengujinya. Logika data tetap di `backend/app/pipeline` (plan 001 dan 002); DAG hanya mengatur urutan, paralelisme, retry, dan parameter.
+Menentukan DAG, tugas, paralelisme, retry, dan cara memicunya. Logika data tetap di paket `pipeline/` (plan 001, 002, 007); DAG hanya mengatur urutan dan resource.
 
-Non-goals: logika transformasi, endpoint API (plan 003), deploy (plan 005).
+Mode hemat: **dua DAG**, tanpa asset, tanpa penjadwalan berkala, tanpa API pemicu. Non-goals: logika transformasi, UI (plan 004), deploy (plan 005, ditunda).
 
-## Keputusan: empat DAG
+## Keputusan: dua DAG
 
-| DAG | Tujuan | Pemicu | Status |
-| :--- | :--- | :--- | :--- |
-| `gfw_ingest_silver` | unduh, verifikasi, ekstrak, dan ubah ke silver per tahun | manual (UI atau REST API) | wajib |
-| `gfw_gold` | bangun tabel gold, quality gate, bersihkan cache API | otomatis setelah silver selesai (asset) atau manual | wajib |
-| `gfw_train` | fitur, pelatihan, evaluasi model, dan publikasi prediksi (plan 007) | otomatis setelah gold selesai (asset) atau manual | wajib |
-| `gfw_release_check` | cek apakah record Zenodo punya versi baru | terjadwal mingguan | ringan, dikerjakan terakhir |
+| DAG | Tujuan | Pemicu |
+| :--- | :--- | :--- |
+| `gfw_pipeline` | unduh, silver, profil, gold, quality gate, laporan | manual (UI atau CLI) |
+| `gfw_train` | fitur, pelatihan, evaluasi model, publikasi prediksi (plan 007) | manual, setelah `gfw_pipeline` selesai |
 
-Alasan memisah, bukan satu DAG besar:
-- Gold bisa dibangun ulang (misalnya setelah mengubah SQL agregasi) tanpa mengunduh atau memproses silver lagi.
-- Beban berbeda: ingest/silver berat di jaringan dan memori per tahun, gold ringan dan sekali jalan. Pool dan retry bisa diatur sendiri-sendiri.
-- Kegagalan terlihat jelas di tahap mana, dan run ulang tidak menyentuh tahap lain.
-- Biaya pemisahan kecil: dua file DAG dan satu asset.
-
-Alternatif satu DAG tetap valid dan lebih sederhana bila ingin menghindari asset; bedanya hanya gold tidak bisa dijalankan terpisah dari ingest.
+Alasan tidak memakai asset atau DAG tambahan: lebih sedikit fitur Airflow 3 yang belum dicoba, lebih sedikit kontainer dan beban, dan data ini statis sehingga tidak perlu dijadwalkan. `gfw_release_check` (cek versi baru Zenodo) dibatalkan.
 
 ## Spesifikasi Teknis
 
-### DAG 1 — `gfw_ingest_silver`
+### DAG 1 — `gfw_pipeline`
 - `schedule=None`, `max_active_runs=1`.
-- Params: `years` (default 2012–2024), `force` (bool, default false), `keep_raw` (bool, default false).
+- Params: `years` (default **2012–2016** untuk pengembangan; run penuh di akhir memakai 2012–2024), `force` (default false), `keep_raw` (default false), `start_at` (`ingest` atau `gold`; `gold` melewati unduh dan silver agar gold bisa dibangun ulang saja).
 
 ```text
-resolve_years ─► [task group per tahun, dipetakan]        ─► publish_silver
-                  ingest ─► silver ─► profile ─► cleanup_raw
+resolve_years ─► [per tahun: ingest ─► silver ─► profile ─► cleanup_raw] ─► build_gold ─► quality_gate ─► swap_gold ─► quality_report
 ```
 
 | Task | Fungsi | Pool | Retry |
 | :--- | :--- | :--- | :--- |
 | `resolve_years` | validasi parameter, ambil metadata record Zenodo (md5, ukuran) | - | 2 |
-| `ingest` | unduh, verifikasi md5 dan `testzip`, ekstrak ke `data/raw/YYYY/`, tulis manifest | `zenodo_download` (2 slot) | 3, backoff eksponensial |
-| `silver` | CSV → Parquet per `year/month`, validasi, pisahkan baris ditolak | `spark_heavy` (1 slot) | 1 |
-| `profile` | profil data per tahun: jumlah baris per bulan, null per kolom, min/maks/rata-rata `hours` dan `fishing_hours`, jumlah `flag` dan `geartype` unik, total jam. Tulis ke `data/_reports/profile/YYYY.json` | `spark_heavy` | 1 |
+| `ingest` | unduh, verifikasi md5 dan `testzip`, ekstrak ke `data/raw/YYYY/`, tulis manifest | `zenodo_download` (2) | 3, backoff eksponensial |
+| `silver` | CSV → Parquet per `year/month`, validasi, pisahkan baris ditolak | `heavy` (1) | 1 |
+| `profile` | profil per tahun: baris per bulan, null per kolom, min/maks/rata-rata jam, jumlah flag dan geartype unik. Tulis ke `data/_reports/profile/YYYY.json` | `heavy` | 1 |
 | `cleanup_raw` | hapus CSV mentah bila `keep_raw=false` | - | 1 |
-| `publish_silver` | tulis ringkasan run dan keluarkan event asset `silver_parquet` | - | 1 |
+| `build_gold` | tabel `effort_monthly`, `effort_grid`, `effort_flag_yearly`, `effort_cell_month`, `seasonality_monthly`, `anomaly_monthly` dari seluruh silver; tulis ke direktori sementara | `heavy` | 1 |
+| `quality_gate` | rekonsiliasi total `fishing_hours` gold vs silver; semua tahun silver ada di gold. Gagal berarti DAG merah dan gold lama tetap dipakai | - | 0 |
+| `swap_gold` | tukar atomik direktori sementara menjadi `gold/` dan tulis `gold/_VERSION` (id run dan waktu) | - | 1 |
+| `quality_report` | gabungkan profil, hasil validasi, dan rekonsiliasi menjadi `data/_reports/quality.json` dan `quality.md`, plus `last_run.json` (tahun sukses dan gagal, versi record sumber) | - | 1 |
 
-- Per tahun mandiri lewat mapped task group: 2013 lanjut ke silver tanpa menunggu 2024 selesai diunduh; satu tahun gagal tidak menghentikan tahun lain.
-- `publish_silver` memakai `trigger_rule=all_done` dan hanya mengeluarkan event asset bila **minimal satu tahun sukses**; ringkasan memuat tahun yang sukses dan gagal. Event dikeluarkan sekali di sini, bukan per tahun, agar gold tidak terpicu 13 kali.
+- Per tahun mandiri lewat mapped task group: unduh berjalan 2 paralel; `silver` dan `profile` berurutan karena pool `heavy` hanya 1 slot. Satu tahun gagal tidak menghentikan tahun lain; `build_gold` memakai `trigger_rule=all_done` dan hanya jalan bila minimal satu tahun sukses, lalu `quality_report` mencatat tahun yang gagal.
 - Idempoten: tahun dengan md5 yang sama di manifest dan silver lengkap dilewati kecuali `force=true`.
 
-### DAG 2 — `gfw_gold`
-- `schedule` berdasarkan asset `silver_parquet` (Airflow 3), plus bisa dipicu manual.
+### DAG 2 — `gfw_train`
+- `schedule=None`, `max_active_runs=1`. Params: `models` (default `lr`, `xgb`), `train_end`, `val_end`, `test_end`, `sample_rows`, `seed`.
 
 ```text
-build_gold ─► quality_gate ─► swap_gold ─► quality_report ─► notify_backend
-```
-
-| Task | Fungsi |
-| :--- | :--- |
-| `build_gold` | tabel `effort_monthly`, `effort_grid`, `effort_flag_yearly` dari seluruh silver yang ada; tulis ke direktori sementara lalu ganti nama atomik agar API tidak membaca file setengah jadi |
-| `quality_gate` | rekonsiliasi total `fishing_hours` gold vs silver; semua tahun di silver ada di gold; tidak ada tahun yang diminta tetapi hilang bila run berasal dari ingest penuh. Gagal berarti DAG merah dan **swap atomik tidak dilakukan** |
-| `swap_gold` | tukar atomik direktori sementara menjadi `gold/`, hanya bila gate lulus; mengeluarkan event asset `gold_ready` |
-| `quality_report` | gabungkan profil semua tahun, hasil validasi silver, dan hasil rekonsiliasi gate menjadi `data/_reports/quality.json` (dan `quality.md` untuk dibaca manusia): ringkasan per tahun, anomali (tahun dengan baris ditolak tinggi atau lonjakan nilai), versi record sumber, waktu run. Dibaca API dan ditampilkan di halaman `/pipeline` |
-| `notify_backend` | `POST /internal/cache/clear` (token admin) hanya setelah gate lulus |
-
-### DAG 3 — `gfw_train`
-- Terpicu asset `gold_ready` yang dikeluarkan `gfw_gold` setelah `swap_gold` dan `quality_gate` lulus; juga dapat dipicu manual dengan param `models` (default `lr`, `rf`, `xgb`), `train_end`, `val_end`, `test_end`, `sample_rows`, `seed`.
-
-```text
-build_features ─► train (dipetakan per model) ─► evaluate ─► select_best ─► publish_predictions ─► notify_backend
+build_features ─► train (dipetakan per model) ─► evaluate ─► select_best ─► publish_predictions
 ```
 
 | Task | Fungsi | Pool |
 | :--- | :--- | :--- |
-| `build_features` | Spark SQL/DataFrame dari `effort_cell_month` (window function): lag, rata-rata bergerak, fitur waktu dan lokasi; uji kebocoran ringan | `spark_heavy` |
-| `train` | latih satu model per instance (LR, RF, XGBoost) pada sampel train, tuning dengan time-series CV, simpan artefak | `ml_heavy` (1 slot) |
-| `evaluate` | MAE, RMSE, R² untuk semua model dan tiga baseline pada validation dan test; per tahun dan kelompok sel; importansi fitur | `ml_heavy` |
+| `build_features` | Spark SQL/DataFrame dari `effort_cell_month` (window function): lag, rata-rata bergerak, fitur waktu dan lokasi | `heavy` |
+| `train` | latih satu model per instance (LR, XGBoost) pada sampel train, tuning dengan time-series CV, simpan artefak | `heavy` |
+| `evaluate` | MAE, RMSE, R² untuk semua model dan tiga baseline pada validation dan test; per tahun dan kelompok sel; importansi fitur | `heavy` |
 | `select_best` | pilih model dari metrik validation, tulis `config.json` | - |
-| `publish_predictions` | tulis `predictions.parquet` (test, 2024, dan bulan ke depan) ke direktori run, lalu ganti penunjuk `data/models/current` secara atomik | `ml_heavy` |
-| `notify_backend` | `POST /internal/cache/clear` | - |
+| `publish_predictions` | tulis `predictions.parquet` (test, 2024, dan bulan ke depan) ke direktori run, lalu ganti penunjuk `data/models/current` secara atomik | `heavy` |
 
-- `max_active_runs=1`. Kegagalan satu model tidak membatalkan model lain; `select_best` memilih dari yang berhasil dan `evaluate` mencatat model yang gagal.
+- Kegagalan satu model tidak membatalkan model lain; `select_best` memilih dari yang berhasil dan `evaluate` mencatat model yang gagal.
 - Detail metodologi, fitur, dan batas memori ada di [plan 007](007-ml-forecasting.md).
 
-### DAG 4 — `gfw_release_check`
-- Mingguan (`@weekly`), satu task: bandingkan versi dan daftar file record Zenodo (`ZENODO_RECORD_ID`) dengan manifest.
-- Hasilnya hanya notifikasi dan penanda `new_release_available` di `data/_reports/release.json` (ditampilkan sebagai banner di halaman `/pipeline`). Tidak mengunduh atau memproses otomatis, karena versi baru bisa mengubah skema atau klasifikasi.
-- Mengecek Zenodo versi terbaru memakai concept DOI record (`10.5281/zenodo.14982711`), bukan record ID yang dipin, karena record ID tetap menunjuk versi lama.
-
 ### Umum
-- Task memanggil fungsi Python dari paket `app.pipeline` (terpasang di image Airflow) lewat `@task`; CLI `python -m app.pipeline` tetap ada untuk uji manual.
-- Pool dibuat saat bootstrap image (`airflow pool set`): `zenodo_download` (2), `spark_heavy` (1), `ml_heavy` (1); nilai slot dari env agar bisa disesuaikan dengan server (RAM server ~6 GB, jadi `spark_heavy` dan `ml_heavy` tidak boleh berjalan bersamaan secara berlebihan).
-- Pemicu dari FastAPI: `POST /api/pipeline/runs` memicu `gfw_ingest_silver` dengan `conf` `{years, force, keep_raw}`; status dibaca dari Airflow REST API v2 (token JWT).
-- Log task disimpan di volume; ringkasan kualitas per tahun ditulis ke `data/silver/_quality/` dan ditampilkan di halaman `/pipeline` dashboard.
-- Notifikasi kegagalan: callback `on_failure` menulis ke log dan, opsional, webhook (Discord/Slack) lewat env; tidak wajib.
+- Task memanggil fungsi dari paket `pipeline` (terpasang di image Airflow) lewat `@task`; CLI `python -m pipeline` tetap ada untuk uji manual.
+- Pool dibuat saat bootstrap image (`airflow pool set`): `zenodo_download` (2) dan `heavy` (1). Pool `heavy` dipakai Spark dan pelatihan ML sekaligus sehingga keduanya tidak pernah berjalan bersamaan (RAM server ~6 GB). Nilai slot dari env.
+- Pemicu: UI Airflow atau `airflow dags trigger gfw_pipeline --conf '{"years": [2012, 2013]}'`. Tidak ada API perantara.
+- Dashboard tahu data baru dari `gold/_VERSION` dan `models/current/config.json`, bukan dari notifikasi.
+- Log task di volume; ringkasan kualitas ditampilkan di halaman Pipeline dashboard.
+- Callback kegagalan cukup menulis ke log.
 
 ## Checklist
-- [ ] Image Airflow 3 dengan paket `app.pipeline` terpasang dan pool dibuat saat bootstrap
-- [ ] DAG `gfw_ingest_silver` dengan mapped task group, parameter, pool, retry
-- [ ] Asset `silver_parquet` dan event di `publish_silver`
-- [ ] Task `profile` per tahun dan `quality_report` (JSON + Markdown)
-- [ ] DAG `gfw_gold` terpicu asset, swap atomik, quality gate, notify backend
-- [ ] DAG `gfw_train` terpicu asset `gold_ready` (lihat plan 007), pool `ml_heavy`, artefak dan penunjuk `current` atomik
-- [ ] DAG `gfw_release_check` mingguan dengan banner di dashboard
-- [ ] Callback kegagalan
-- [ ] Tes `DagBag` (tanpa import error, struktur task, retry, pool) di CI
-- [ ] Uji end-to-end satu tahun kecil (2012), lalu 2012–2014, lalu semua tahun
+- [ ] Image Airflow 3 dengan JDK 17, PySpark, dan paket `pipeline`; pool dibuat saat bootstrap
+- [ ] DAG `gfw_pipeline` dengan mapped task group, parameter, pool, retry, `start_at`
+- [ ] Task `profile`, `quality_gate`, `swap_gold` (+ `gold/_VERSION`), `quality_report`
+- [ ] DAG `gfw_train` (lihat plan 007), artefak dan penunjuk `current` atomik
+- [ ] Jalankan bertahap: satu tahun kecil (2012), lalu 2012–2016, lalu semua tahun di akhir
 
-## Verifikasi & Acceptance
-- `airflow dags list-import-errors` bersih dan tes `DagBag` lulus.
-- Run 2012 berhasil end-to-end; gold terpicu otomatis oleh asset tepat sekali.
-- Mematikan satu tahun secara sengaja (zip rusak) membuat tahun itu merah, tahun lain hijau, dan gold tetap dibangun dari tahun yang sukses dengan ringkasan yang menyebut tahun gagal.
-- `quality_gate` yang gagal tidak mengganti gold lama dan tidak membersihkan cache.
-- Run ulang tanpa `force` tidak mengunduh ulang.
-- `data/_reports/quality.json` terbentuk dan memuat semua tahun yang sukses, termasuk anomali yang dideteksi pada data uji yang sengaja dirusak.
-- `gfw_release_check` pada record yang sama melaporkan "tidak ada versi baru".
+## Verifikasi & Acceptance (manual)
+- DAG muncul di UI tanpa import error.
+- Run 2012–2016 berhasil end-to-end; run ulang tanpa `force` tidak mengunduh ulang.
+- Mematikan satu tahun secara sengaja (zip rusak) membuat tahun itu merah, tahun lain hijau, dan gold tetap dibangun dari tahun yang sukses; `last_run.json` menyebut tahun gagal.
+- `quality_gate` yang gagal tidak mengganti gold lama dan tidak mengubah `gold/_VERSION`.
+- `data/_reports/quality.json` terbentuk dan memuat semua tahun yang sukses.
 - Hasil run nyata dicatat di plan ini setelah dijalankan.
 
 ## Risiko & Pertanyaan Terbuka
-- Mapped task group dan asset-based scheduling di Airflow 3 belum dicoba di instalasi nyata; perilakunya diverifikasi di versi yang dipin, dan bila bermasalah fallback ke satu DAG dengan `TriggerDagRunOperator`.
-- Gold dari tahun parsial bisa menyesatkan; dashboard menampilkan rentang tahun yang tersedia dari `/api/meta` dan banner bila data tidak lengkap.
-- Tiga pool dan batas slot (2, 1, 1) adalah tebakan awal; disesuaikan setelah mengukur memori pada tahun terbesar (2023–2024) dan pada pelatihan model.
-- `gfw_train` bergantung pada library ML (scikit-learn, XGBoost) di image Airflow; ukuran image bertambah dan versi dipin saat implementasi.
+- Mapped task group di Airflow 3 belum dicoba di instalasi nyata; bila bermasalah, fallback ke satu task per tahun dalam loop biasa.
+- `airflow standalone` dengan SQLite dicoba dulu untuk menghemat kontainer dan RAM; SQLite membatasi konkurensi, jadi pindah ke Postgres bila ada masalah penguncian atau penjadwalan (belum diverifikasi untuk Airflow 3).
+- Gold dari tahun parsial (mode 2012–2016) bisa menyesatkan; dashboard menampilkan banner rentang tahun yang tersedia.
+- Pool `heavy` 1 slot membuat silver berurutan, jadi run penuh 13 tahun memakan waktu lebih lama; diukur dan dicatat setelah dijalankan.
+- Library ML (scikit-learn, XGBoost) menambah ukuran image Airflow; versi dipin saat implementasi.

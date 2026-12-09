@@ -5,7 +5,9 @@
 ## Konteks & Tujuan
 Menyiapkan monorepo, tooling Python, dan tahap ingest yang mengekstrak 13 zip menjadi data raw yang bisa diproses.
 
-Non-goals: transformasi data, API, UI.
+Non-goals: transformasi data, UI.
+
+**Mode hemat:** pengembangan memakai 2012–2016 (≈ 210 MB zip) dan baru di akhir dijalankan penuh 2012–2024; tanpa FastAPI; tanpa Coolify; testing minimal.
 
 ## Spesifikasi Teknis
 
@@ -13,26 +15,24 @@ Struktur repo:
 
 ```text
 mancing/
-├── backend/
-│   ├── app/
-│   │   ├── modules/          # routers -> services -> repositories per fitur
-│   │   ├── pipeline/         # ingest, validate, silver, gold
-│   │   ├── shared/           # config, errors, spark session
-│   │   └── main.py
-│   ├── tests/
-│   ├── pyproject.toml        # uv, ruff, pytest
-│   └── Dockerfile
+├── pipeline/                 # paket Python: ingest, silver, gold, fitur, model
+│   ├── src/pipeline/
+│   │   ├── zenodo.py         # metadata record, unduh resumable, verifikasi md5
+│   │   ├── ingest.py  silver.py  gold.py  features.py  train.py
+│   │   └── shared/           # config, spark session, schema
+│   ├── tests/                # hanya tes anti-kebocoran ML (plan 007)
+│   └── pyproject.toml        # uv, ruff
 ├── airflow/
-│   ├── dags/                 # DAG tipis, logika tetap di backend/app/pipeline
-│   └── Dockerfile
-├── docker-compose.yml        # lokal: airflow, postgres (metadata), backend, dashboard
+│   ├── dags/                 # DAG tipis, logika tetap di pipeline/
+│   └── Dockerfile            # Airflow 3 + JDK 17 + PySpark + paket pipeline
 ├── dashboard/                # Streamlit, lihat plan 004
-├── data/                     # gitignored; raw/ silver/ gold/
+├── docker-compose.yml        # lokal: airflow, dashboard (+ postgres bila SQLite tidak cukup)
+├── data/                     # gitignored; raw/ silver/ gold/ models/ _reports/
 ├── plans/
 └── AGENTS.md
 ```
 
-- Package manager: `uv`. Lint dan format: `ruff`. Test: `pytest`.
+- Package manager: `uv`. Lint dan format: `ruff`. Test: `pytest` hanya untuk satu tes anti-kebocoran ML (plan 007); selebihnya diverifikasi dengan pemeriksaan saat pipeline berjalan.
 - Config via `pydantic-settings` (`DATA_DIR`, `SPARK_DRIVER_MEMORY`, `SPARK_LOCAL_CORES`, `SPARK_SHUFFLE_PARTITIONS`).
 - Sumber: **Zenodo record 14982712**, "Global AIS-based Apparent Fishing Effort Dataset" v3.0.0 (Global Fishing Watch, 2025-03-11). Publik, tanpa autentikasi. Lisensi **CC BY-NC 4.0** (non-komersial, wajib sitasi; lihat README plan).
 - Hanya dataset **fleet monthly**, 2012–2024. Record memuat 48 file; yang dipakai hanya 15:
@@ -55,27 +55,27 @@ Zip 2012 diunduh dan diperiksa:
 - Header: `date,year,month,cell_ll_lat,cell_ll_lon,flag,geartype,hours,fishing_hours,mmsi_present`, sama dengan skema JSON. Delimiter koma.
 - Ukuran 13 zip di Zenodo identik byte per byte dengan zip di folder Drive `FP BIG DATA` (dicek per ukuran file), jadi datanya sama.
 - Perkiraan total setelah ekstrak: ~7–8 GB (ekstrapolasi dari rasio 2012, belum diukur).
-- Skema acuan disimpan di `backend/app/pipeline/schema.py`, diturunkan dari `fleet-monthly-v3.schema.json`.
+- Skema acuan disimpan di `pipeline/src/pipeline/shared/schema.py`, diturunkan dari `fleet-monthly-v3.schema.json`.
 
 ## Checklist
 - [ ] Inisialisasi git, branch `dev` dan `main`
-- [ ] Scaffold `backend/` dengan `uv init`, FastAPI, PySpark, pydantic-settings (PySpark hanya dipakai modul `app.pipeline` di image Airflow; image backend tidak memuat Spark)
-- [ ] Konfigurasi ruff dan pytest
-- [ ] `docker-compose.yml` lokal untuk Airflow + Postgres metadata + volume `data/` bersama
+- [ ] Scaffold `pipeline/` dengan `uv init`, PySpark, pydantic-settings (PySpark dan JDK hanya di image Airflow; image dashboard tidak memuat Spark)
+- [ ] Konfigurasi ruff (pytest hanya untuk tes di plan 007)
+- [ ] `docker-compose.yml` lokal: Airflow (coba `airflow standalone` dengan SQLite dulu, tambah Postgres bila ada masalah penguncian) + dashboard + volume `data/` bersama
 - [ ] `pipeline/zenodo.py`: baca metadata record, unduh resumable dengan retry, verifikasi md5
-- [ ] Implement `pipeline/ingest.py` (unduh, verifikasi, ekstrak, cek skema) dan CLI `python -m app.pipeline ingest [--year YYYY]`
-- [ ] Tulis manifest dan uji idempotensi
+- [ ] Implement `pipeline/ingest.py` (unduh, verifikasi, ekstrak, cek skema) dan CLI `python -m pipeline ingest [--year YYYY]`
+- [ ] Tulis manifest; cek idempotensi dengan menjalankan ingest dua kali (manual)
 - [x] Periksa isi satu zip nyata (2012): format, header, delimiter (hasil di atas)
 - [ ] Periksa 2024 (zip terbesar) saat implementasi: skema dan jumlah CSV tetap 12
 - [ ] `AGENTS.md` mencatat konvensi proyek
 
 ## Verifikasi & Acceptance
 - Menjalankan ingest dua kali tidak mengunduh dan tidak mengekstrak ulang.
-- Unduhan yang terputus bisa dilanjutkan; zip korup atau md5 tidak cocok ditolak dan tidak masuk manifest (diuji dengan file sengaja dipotong).
+- Unduhan yang terputus bisa dilanjutkan; zip korup atau md5 tidak cocok ditolak dan tidak masuk manifest (dicek manual dengan file sengaja dipotong).
 - Kegagalan satu tahun tidak menggagalkan tahun lain.
-- Manifest memuat 13 tahun (2012–2024), masing-masing 12 CSV.
+- Manifest memuat tahun yang diminta (pengembangan 2012–2016, akhir 2012–2024), masing-masing 12 CSV.
 - Header semua CSV cocok dengan skema JSON; selisih dicatat di plan ini.
-- `ruff check` dan `pytest` lulus.
+- `ruff check` lulus.
 
 ## Risiko & Pertanyaan Terbuka
 - Baru 2012 yang diperiksa; skema tahun lain diasumsikan sama dan akan divalidasi otomatis oleh ingest.

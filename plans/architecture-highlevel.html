@@ -45,149 +45,91 @@
 </head>
 <body>
 
-<svg viewBox="0 0 728 650" role="img" aria-label="Arsitektur high-level: browser, Coolify server dengan Traefik, dashboard Streamlit, backend FastAPI, Airflow, Postgres, volume data, Zenodo, GitHub Actions dan Docker Hub">
+<svg viewBox="0 0 728 520" role="img" aria-label="Arsitektur high-level mode hemat: browser, dashboard Streamlit, Airflow dengan PySpark, volume data, database metadata, Zenodo; Coolify, CI/CD dan FastAPI ditunda">
   <defs>
     <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ah"/></marker>
     <marker id="ahh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ah hot"/></marker>
   </defs>
 
-  <!-- aktor dan sumber eksternal -->
   <g>
-    <rect class="box" x="135" y="8" width="228" height="40" rx="8"/>
-    <text class="t-title" x="249" y="26" text-anchor="middle">Pengguna · Browser</text>
-    <text class="t-sub" x="249" y="40" text-anchor="middle">publik, tanpa login</text>
+    <rect class="box" x="24" y="8" width="230" height="40" rx="8"/>
+    <text class="t-title" x="139" y="26" text-anchor="middle">Pengguna · Browser</text>
+    <text class="t-sub" x="139" y="40" text-anchor="middle">tanpa login</text>
 
     <rect class="box" x="520" y="8" width="190" height="40" rx="8"/>
     <text class="t-title" x="615" y="26" text-anchor="middle">Zenodo 14982712</text>
     <text class="t-sub" x="615" y="40" text-anchor="middle">GFW v3.0 · 13 zip · ~1,1 GB</text>
   </g>
 
-  <!-- server coolify -->
-  <rect class="frame" x="8" y="66" width="712" height="466" rx="12"/>
-  <text class="t-frame" x="22" y="84">SERVER · COOLIFY · DOCKER · JARINGAN INTERNAL</text>
+  <rect class="frame" x="8" y="66" width="712" height="352" rx="12"/>
+  <text class="t-frame" x="364" y="84" text-anchor="middle">MESIN LOKAL · DOCKER COMPOSE</text>
 
-  <!-- traefik -->
-  <g style="--c: var(--a-muted)">
-    <rect class="box" x="24" y="96" width="450" height="34" rx="8"/>
-    <text class="t-title" x="249" y="117" text-anchor="middle">Traefik · reverse proxy, HTTPS (Let's Encrypt), domain</text>
-  </g>
-
-  <!-- frontend -->
   <g style="--c: var(--a-c5)">
-    <rect class="app" x="24" y="170" width="150" height="150" rx="10"/>
-    <text class="t-title" x="99" y="190" text-anchor="middle">Dashboard</text>
-    <text class="t-sub" x="99" y="204" text-anchor="middle">Streamlit · :8501</text>
-    <rect class="chip" x="36" y="214" width="126" height="22" rx="6"/><text class="t-sub" x="99" y="229" text-anchor="middle" style="fill:var(--a-fg)">Streamlit multipage</text>
-    <rect class="chip" x="36" y="242" width="126" height="22" rx="6"/><text class="t-sub" x="99" y="257" text-anchor="middle" style="fill:var(--a-fg)">Plotly · pydeck</text>
-    <rect class="chip" x="36" y="270" width="126" height="22" rx="6"/><text class="t-sub" x="99" y="285" text-anchor="middle" style="fill:var(--a-fg)">httpx · st.cache_data</text>
-    <text class="t-lbl" x="99" y="309" text-anchor="middle">AquaCast (Python)</text>
+    <rect class="app" x="24" y="100" width="230" height="150" rx="10"/>
+    <text class="t-title" x="139" y="120" text-anchor="middle">Dashboard · AquaCast</text>
+    <text class="t-sub" x="139" y="134" text-anchor="middle">Streamlit · python:3.12-slim · :8501</text>
+    <rect class="chip" x="38" y="146" width="202" height="22" rx="6"/><text class="t-sub" x="139" y="161" text-anchor="middle" style="fill:var(--a-fg)">halaman Streamlit (multipage)</text>
+    <rect class="chip" x="38" y="174" width="202" height="22" rx="6"/><text class="t-sub" x="139" y="189" text-anchor="middle" style="fill:var(--a-fg)">Plotly · pydeck</text>
+    <rect class="chip" x="38" y="202" width="202" height="22" rx="6"/><text class="t-sub" x="139" y="217" text-anchor="middle" style="fill:var(--a-fg)">pyarrow · st.cache_data (kunci _VERSION)</text>
+    <text class="t-lbl" x="139" y="241" text-anchor="middle">tanpa Spark, tanpa model ML</text>
   </g>
 
-  <!-- backend -->
-  <g style="--c: var(--a-c4)">
-    <rect class="app" x="214" y="170" width="260" height="150" rx="10"/>
-    <text class="t-title" x="344" y="190" text-anchor="middle">Backend · FastAPI</text>
-    <text class="t-sub" x="344" y="204" text-anchor="middle">Python · uvicorn · Pydantic</text>
-    <rect class="chip" x="228" y="214" width="232" height="22" rx="6"/><text class="t-sub" x="344" y="229" text-anchor="middle" style="fill:var(--a-fg)">router → service → repository</text>
-    <rect class="chip" x="228" y="242" width="232" height="22" rx="6"/><text class="t-sub" x="344" y="257" text-anchor="middle" style="fill:var(--a-fg)">pyarrow · Parquet gold (read-only)</text>
-    <rect class="chip" x="228" y="270" width="232" height="22" rx="6"/><text class="t-sub" x="344" y="285" text-anchor="middle" style="fill:var(--a-fg)">cache TTL · OpenAPI · token admin</text>
-    <text class="t-lbl" x="344" y="309" text-anchor="middle">API read-only + klien tipis ke Airflow</text>
-  </g>
-
-  <!-- airflow -->
   <g style="--c: var(--a-c3)">
-    <rect class="app" x="510" y="140" width="200" height="180" rx="10"/>
-    <text class="t-title" x="610" y="160" text-anchor="middle">Airflow 3.x</text>
-    <text class="t-sub" x="610" y="174" text-anchor="middle">LocalExecutor · 4 DAG</text>
-    <rect class="chip" x="522" y="184" width="176" height="22" rx="6"/><text class="t-sub" x="610" y="199" text-anchor="middle" style="fill:var(--a-fg)">api-server · UI + REST v2</text>
-    <rect class="chip" x="522" y="212" width="176" height="22" rx="6"/><text class="t-sub" x="610" y="227" text-anchor="middle" style="fill:var(--a-fg)">scheduler</text>
-    <rect class="chip" x="522" y="240" width="176" height="22" rx="6"/><text class="t-sub" x="610" y="255" text-anchor="middle" style="fill:var(--a-fg)">dag-processor</text>
-    <rect class="chip" x="522" y="268" width="176" height="40" rx="6"/>
-    <text class="t-sub" x="610" y="284" text-anchor="middle" style="fill:var(--a-fg)">task: paket app.pipeline</text>
-    <text class="t-sub" x="610" y="298" text-anchor="middle" style="fill:var(--a-fg)">PySpark · sklearn · XGBoost</text>
+    <rect class="app" x="450" y="100" width="260" height="190" rx="10"/>
+    <text class="t-title" x="580" y="120" text-anchor="middle">Airflow 3.x</text>
+    <text class="t-sub" x="580" y="134" text-anchor="middle">standalone · LocalExecutor · 2 DAG</text>
+    <rect class="chip" x="464" y="146" width="232" height="22" rx="6"/><text class="t-sub" x="580" y="161" text-anchor="middle" style="fill:var(--a-fg)">api-server · UI · scheduler · dag-processor</text>
+    <rect class="chip" x="464" y="174" width="232" height="22" rx="6"/><text class="t-sub" x="580" y="189" text-anchor="middle" style="fill:var(--a-fg)">gfw_pipeline: unduh → silver → gold</text>
+    <rect class="chip" x="464" y="202" width="232" height="22" rx="6"/><text class="t-sub" x="580" y="217" text-anchor="middle" style="fill:var(--a-fg)">gfw_train: fitur → model → prediksi</text>
+    <rect class="chip" x="464" y="230" width="232" height="46" rx="6"/>
+    <text class="t-sub" x="580" y="247" text-anchor="middle" style="fill:var(--a-fg)">task: paket pipeline</text>
+    <text class="t-sub" x="580" y="262" text-anchor="middle" style="fill:var(--a-fg)">PySpark (local) · sklearn · XGBoost</text>
   </g>
 
-  <!-- postgres -->
+  <g>
+    <rect class="vol" x="24" y="310" width="390" height="90" rx="12"/>
+    <text class="t-title" x="219" y="332" text-anchor="middle">Volume bersama · data/</text>
+    <text class="t-sub" x="219" y="350" text-anchor="middle">raw (sementara) · silver · gold (Parquet, year/month)</text>
+    <text class="t-sub" x="219" y="366" text-anchor="middle">models (artefak, prediksi) · _reports (profil, kualitas)</text>
+    <text class="t-sub" x="219" y="382" text-anchor="middle">gold/_VERSION · models/current</text>
+  </g>
+
   <g style="--c: var(--a-c1)">
-    <rect class="app" x="560" y="360" width="150" height="50" rx="10"/>
-    <text class="t-title" x="635" y="380" text-anchor="middle">PostgreSQL</text>
-    <text class="t-sub" x="635" y="395" text-anchor="middle">metadata Airflow</text>
+    <rect class="app" x="500" y="330" width="210" height="56" rx="10"/>
+    <text class="t-title" x="605" y="352" text-anchor="middle">Metadata Airflow</text>
+    <text class="t-sub" x="605" y="368" text-anchor="middle">SQLite (atau PostgreSQL)</text>
   </g>
 
-  <!-- volume -->
-  <g>
-    <rect class="vol" x="24" y="440" width="450" height="70" rx="12"/>
-    <text class="t-title" x="249" y="462" text-anchor="middle">Volume bersama · data/</text>
-    <text class="t-sub" x="249" y="478" text-anchor="middle">raw (CSV sementara) · silver (Parquet, year/month) · gold (Parquet)</text>
-    <text class="t-sub" x="249" y="494" text-anchor="middle">_reports (profil, kualitas, rilis) · models (artefak, prediksi)</text>
-  </g>
+  <path class="edge" d="M139 48 V100" marker-end="url(#ah)"/>
+  <text class="t-lbl" x="147" y="76">HTTP</text>
+  <path class="edge" d="M615 48 V100" marker-end="url(#ah)"/>
+  <text class="t-lbl" x="607" y="76" text-anchor="end">unduh zip + md5</text>
+  <path class="edge" d="M139 250 V310" marker-end="url(#ah)"/>
+  <text class="t-lbl" x="147" y="284">baca (read-only)</text>
+  <path class="edge hot" d="M470 290 V355 H414" marker-end="url(#ahh)"/>
+  <text class="t-lbl" x="456" y="322" text-anchor="end" style="fill:var(--a-c3)">tulis</text>
+  <path class="edge" d="M605 290 V330" marker-end="url(#ah)"/>
+  <text class="t-lbl" x="613" y="314">SQL</text>
+  <path class="edge" d="M254 175 H450" stroke-dasharray="4 3" marker-end="url(#ah)"/>
+  <text class="t-lbl" x="352" y="168" text-anchor="middle">tautan ke UI Airflow</text>
 
-  <!-- edges: pengguna ke traefik, traefik ke frontend -->
-  <path class="edge" d="M249 48 V96" marker-end="url(#ah)"/>
-  <text class="t-lbl" x="257" y="75">HTTPS</text>
-  <path class="edge" d="M99 130 V170" marker-end="url(#ah)"/>
-  <text class="t-lbl" x="107" y="153">/</text>
-  <path class="edge" d="M344 130 V170" marker-end="url(#ah)"/>
-  <text class="t-lbl" x="352" y="153">/api (opsional)</text>
-
-  <!-- frontend ke backend -->
-  <path class="edge" d="M174 245 H214" marker-end="url(#ah)"/>
-  <text class="t-lbl" x="194" y="238" text-anchor="middle">httpx</text>
-
-  <!-- backend <-> airflow -->
-  <path class="edge hot" d="M474 215 H510" marker-start="url(#ahh)" marker-end="url(#ahh)"/>
-  <text class="t-lbl" x="492" y="207" text-anchor="middle" style="fill:var(--a-c3)">REST</text>
-  <text class="t-lbl" x="492" y="240" text-anchor="middle" style="fill:var(--a-c3)">trigger ·</text>
-  <text class="t-lbl" x="492" y="251" text-anchor="middle" style="fill:var(--a-c3)">cache</text>
-
-  <!-- airflow ke postgres -->
-  <path class="edge" d="M635 320 V360" marker-end="url(#ah)"/>
-  <text class="t-lbl" x="643" y="344">SQL</text>
-
-  <!-- backend ke volume (baca) -->
-  <path class="edge" d="M344 320 V440" marker-end="url(#ah)"/>
-  <text class="t-lbl" x="352" y="385">baca gold</text>
-
-  <!-- airflow ke volume (tulis) -->
-  <path class="edge" d="M530 320 V475 H474" marker-end="url(#ah)"/>
-  <text class="t-lbl" x="538" y="430">tulis raw · silver · gold</text>
-
-  <!-- zenodo ke airflow -->
-  <path class="edge" d="M615 48 V140" marker-end="url(#ah)"/>
-  <text class="t-lbl" x="607" y="104" text-anchor="end">unduh zip + md5</text>
-
-  <!-- ci/cd -->
-  <g>
-    <rect class="box" x="24" y="574" width="170" height="44" rx="8"/>
-    <text class="t-title" x="109" y="593" text-anchor="middle">GitHub Actions</text>
-    <text class="t-sub" x="109" y="608" text-anchor="middle">test · build · deploy</text>
-
-    <rect class="box" x="274" y="574" width="170" height="44" rx="8"/>
-    <text class="t-title" x="359" y="593" text-anchor="middle">Docker Hub</text>
-    <text class="t-sub" x="359" y="608" text-anchor="middle">image dashboard · API · Airflow</text>
-  </g>
-  <path class="edge" d="M194 596 H274" marker-end="url(#ah)"/>
-  <text class="t-lbl" x="234" y="589" text-anchor="middle">push</text>
-  <path class="edge hot" d="M109 574 V532" marker-end="url(#ahh)"/>
-  <text class="t-lbl" x="117" y="556" style="fill:var(--a-c3)">webhook deploy</text>
-  <path class="edge" d="M359 574 V532" marker-end="url(#ah)"/>
-  <text class="t-lbl" x="367" y="556">pull image</text>
-  <text class="t-lbl" x="470" y="590">branch dev → development</text>
-  <text class="t-lbl" x="470" y="604">branch main → production</text>
+  <rect class="frame" x="8" y="438" width="712" height="64" rx="10"/>
+  <text class="t-frame" x="22" y="456">DITUNDA / DIBATALKAN (MODE HEMAT)</text>
+  <text class="t-sub" x="22" y="476">Coolify + Traefik + CI/CD (GitHub Actions, Docker Hub) ditunda · FastAPI dibatalkan · Random Forest ditunda</text>
+  <text class="t-sub" x="22" y="492">Pengembangan memakai 2012–2016; run penuh 2012–2024 hanya di akhir</text>
 </svg>
 
 <table>
   <thead><tr><th>Komponen</th><th>Aplikasi</th><th>Peran</th></tr></thead>
   <tbody>
-    <tr><td>Dashboard</td><td>Streamlit, Plotly, pydeck, httpx</td><td>AquaCast: antarmuka interaktif publik; memanggil FastAPI lewat jaringan internal</td></tr>
-    <tr><td>Backend</td><td>FastAPI, Pydantic, pyarrow, uvicorn</td><td>API analitik read-only dan klien tipis ke Airflow</td></tr>
-    <tr><td>Orkestrasi &amp; processing</td><td>Airflow 3.x (LocalExecutor), paket Python <code>app.pipeline</code>, PySpark (mode lokal, JDK 17)</td><td>Unduh, olah (silver, gold), kualitas data, pelatihan model, rilis</td></tr>
-    <tr><td>Machine learning</td><td>scikit-learn (Linear Regression, Random Forest), XGBoost</td><td>Latih dan evaluasi di Airflow; prediksi disimpan sebagai Parquet dan dibaca API, tanpa model di backend</td></tr>
-    <tr><td>Penyimpanan data</td><td>Parquet (zstd) di volume Docker</td><td>Data lake raw → silver → gold, dipakai bersama backend dan Airflow</td></tr>
-    <tr><td>Metadata</td><td>PostgreSQL</td><td>Hanya untuk Airflow, tidak dipakai data analitik</td></tr>
+    <tr><td>Dashboard</td><td>Streamlit, Plotly, pydeck, pyarrow</td><td>AquaCast: antarmuka interaktif; membaca Parquet read-only, tanpa API perantara</td></tr>
+    <tr><td>Orkestrasi</td><td>Airflow 3.x (standalone, LocalExecutor)</td><td>Dua DAG: <code>gfw_pipeline</code> dan <code>gfw_train</code>, dipicu manual</td></tr>
+    <tr><td>Processing</td><td>PySpark (mode lokal, JDK 17), paket Python <code>pipeline</code></td><td>Unduh, silver, gold, kualitas data, fitur</td></tr>
+    <tr><td>Machine learning</td><td>scikit-learn (Linear Regression), XGBoost</td><td>Latih dan evaluasi di Airflow; prediksi disimpan sebagai Parquet</td></tr>
+    <tr><td>Penyimpanan data</td><td>Parquet (zstd) di volume Docker</td><td>Data lake raw → silver → gold, models, laporan; dipakai bersama Airflow dan dashboard</td></tr>
+    <tr><td>Metadata</td><td>SQLite (coba dulu) atau PostgreSQL</td><td>Hanya untuk Airflow</td></tr>
     <tr><td>Sumber data</td><td>Zenodo (GFW v3.0, CC BY-NC 4.0)</td><td>13 zip CSV fleet monthly 2012–2024</td></tr>
-    <tr><td>Platform</td><td>Coolify, Docker, Traefik</td><td>Hosting, HTTPS, jaringan internal antar kontainer</td></tr>
-    <tr><td>CI/CD</td><td>GitHub Actions, Docker Hub</td><td>Test, build image, webhook deploy per branch</td></tr>
+    <tr><td>Menjalankan</td><td>Docker, docker-compose</td><td>Lokal; Coolify dan CI/CD ditunda</td></tr>
   </tbody>
 </table>
 
