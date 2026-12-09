@@ -60,13 +60,13 @@ Filter bersama: `year_from`, `year_to`, `flag`, `geartype`. Endpoint `prediction
 - Error seragam: `{ "error": { "code", "message" } }`.
 
 ## Checklist
-- [ ] Scaffold `backend/` (`uv`, FastAPI, SQLAlchemy, psycopg, pydantic-settings, `ruff`)
-- [ ] `shared/db.py` engine read-only dan pembaca `ops.data_version`
-- [ ] Modul `meta`, `overview`, `trends`, `flags`, `gears`, `map`, `pipeline`
-- [ ] Modul `predictions` (setelah plan 007)
-- [ ] Handler error dan CORS (origin dari env)
-- [ ] Ekspor `openapi.json`
-- [ ] Dockerfile dan service di `docker-compose.yml`
+- [x] Scaffold `backend/` (`uv`, FastAPI, SQLAlchemy, psycopg, pydantic-settings, `ruff`)
+- [x] `shared/db.py` engine read-only dan pembaca `ops.data_version`
+- [x] Modul `meta`, `overview`, `trends`, `flags`, `gears`, `map`, `pipeline`
+- [x] Modul `predictions` (setelah plan 007)
+- [x] Handler error dan CORS (origin dari env)
+- [x] Ekspor `openapi.json`
+- [x] Dockerfile dan service di `docker-compose.yml` (service sudah ada; Dockerfile di `backend/Dockerfile`)
 
 ## Verifikasi & Acceptance (manual)
 - Semua endpoint 200 pada gold hasil data nyata (2012–2016), dan respons kosong yang jelas bila tabel belum terisi.
@@ -80,3 +80,9 @@ Filter bersama: `year_from`, `year_to`, `flag`, `geartype`. Endpoint `prediction
 - Latensi mencakup round-trip ke database online; query harus sedikit dan teragregasi. API dan frontend untuk sekarang berjalan lokal (compose) dan menyambung ke database online; lokasi hosting API ditentukan kemudian (plan 005).
 - Latensi bergantung pada indeks dan ukuran tabel di PostgreSQL yang belum diukur.
 - Skema PostgreSQL menjadi kontrak bersama pipeline dan API; perubahan skema harus mengubah DDL di `pipeline/sql/` dan repository.
+
+## Catatan Implementasi
+- `/api/map/grid` tidak menerima `flag`: `gold.effort_grid` tidak punya kolom flag.
+- Parameter `bbox` berformat `min_lon,min_lat,max_lon,max_lat`; bila jumlah sel melebihi `max_cells` (default 5000, maks 20000) sel digabung ke blok lebih kasar di SQL dan `resolution_deg` naik.
+- Label provisional: `split` extra/forecast atau tahun >= 2024 (`modules/predictions/constants.py`).
+- Data dev sintetis: `backend/scripts/seed_dev.py`; kontrak: `backend/openapi.json` (`scripts/export_openapi.py`).
