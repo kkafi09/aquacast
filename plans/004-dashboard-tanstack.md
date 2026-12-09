@@ -25,7 +25,7 @@ Non-goals: SSR, autentikasi, penyuntingan data.
 | `/tren` | tren bulanan dan tahunan, filter flag dan geartype |
 | `/negara` | tabel ranking flag (TanStack Table) dengan sort dan paginasi |
 | `/peta` | peta panas grid 1°, filter tahun dan geartype |
-| `/pipeline` | status run terakhir dan laporan kualitas data |
+| `/pipeline` | status run terakhir, laporan kualitas data per tahun (profil dan anomali), dan banner bila ada versi baru dataset |
 
 Filter disimpan di URL search params sehingga tautan bisa dibagikan.
 

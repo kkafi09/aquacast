@@ -22,7 +22,7 @@ Skema: `date, year, month, cell_ll_lat, cell_ll_lon, flag, geartype, hours, fish
 | :--- | :--- | :--- | :--- |
 | 001 | [Foundation & ingest](001-foundation-and-ingest.md) | Pending Review | - |
 | 002 | [Processing pipeline (silver/gold)](002-processing-pipeline.md) | Pending Review | 001 |
-| 006 | [Airflow DAGs (2 DAG: ingest_silver, gold)](006-airflow-dags.md) | Pending Review | 001, 002 |
+| 006 | [Airflow DAGs (3 DAG: ingest_silver, gold, release_check)](006-airflow-dags.md) | Pending Review | 001, 002 |
 | 003 | [Analytics API (FastAPI layered)](003-analytics-api.md) | Pending Review | 002 (pemicu DAG: 006) |
 | 004 | [Dashboard TanStack](004-dashboard-tanstack.md) | Pending Review | 003 |
 | 005 | [CI/CD & Coolify](005-cicd-coolify.md) | Pending Review | 003, 004 |

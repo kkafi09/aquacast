@@ -8,13 +8,13 @@ Menentukan berapa DAG yang dibuat, tanggung jawab masing-masing, dan cara memicu
 
 Non-goals: logika transformasi, endpoint API (plan 003), deploy (plan 005).
 
-## Keputusan: dua DAG sekarang, satu opsional nanti
+## Keputusan: tiga DAG
 
 | DAG | Tujuan | Pemicu | Status |
 | :--- | :--- | :--- | :--- |
 | `gfw_ingest_silver` | unduh, verifikasi, ekstrak, dan ubah ke silver per tahun | manual (UI atau REST API) | wajib |
 | `gfw_gold` | bangun tabel gold, quality gate, bersihkan cache API | otomatis setelah silver selesai (asset) atau manual | wajib |
-| `gfw_release_check` | cek apakah record Zenodo punya versi baru | terjadwal mingguan | opsional, ditunda |
+| `gfw_release_check` | cek apakah record Zenodo punya versi baru | terjadwal mingguan | ringan, dikerjakan terakhir |
 
 Alasan memisah, bukan satu DAG besar:
 - Gold bisa dibangun ulang (misalnya setelah mengubah SQL agregasi) tanpa mengunduh atau memproses silver lagi.
@@ -22,7 +22,7 @@ Alasan memisah, bukan satu DAG besar:
 - Kegagalan terlihat jelas di tahap mana, dan run ulang tidak menyentuh tahap lain.
 - Biaya pemisahan kecil: dua file DAG dan satu asset.
 
-Alternatif satu DAG (`gfw_fleet_monthly`) tetap valid dan lebih sederhana bila ingin menghindari asset; bedanya hanya gold tidak bisa dijalankan terpisah dari ingest.
+Alternatif satu DAG tetap valid dan lebih sederhana bila ingin menghindari asset; bedanya hanya gold tidak bisa dijalankan terpisah dari ingest.
 
 ## Spesifikasi Teknis
 
@@ -32,7 +32,7 @@ Alternatif satu DAG (`gfw_fleet_monthly`) tetap valid dan lebih sederhana bila i
 
 ```text
 resolve_years ─► [task group per tahun, dipetakan]        ─► publish_silver
-                  ingest ─► silver ─► cleanup_raw
+                  ingest ─► silver ─► profile ─► cleanup_raw
 ```
 
 | Task | Fungsi | Pool | Retry |
@@ -40,6 +40,7 @@ resolve_years ─► [task group per tahun, dipetakan]        ─► publish_sil
 | `resolve_years` | validasi parameter, ambil metadata record Zenodo (md5, ukuran) | - | 2 |
 | `ingest` | unduh, verifikasi md5 dan `testzip`, ekstrak ke `data/raw/YYYY/`, tulis manifest | `zenodo_download` (2 slot) | 3, backoff eksponensial |
 | `silver` | CSV → Parquet per `year/month`, validasi, pisahkan baris ditolak | `duckdb_heavy` (2 slot) | 1 |
+| `profile` | profil data per tahun: jumlah baris per bulan, null per kolom, min/maks/rata-rata `hours` dan `fishing_hours`, jumlah `flag` dan `geartype` unik, total jam. Tulis ke `data/_reports/profile/YYYY.json` | `duckdb_heavy` | 1 |
 | `cleanup_raw` | hapus CSV mentah bila `keep_raw=false` | - | 1 |
 | `publish_silver` | tulis ringkasan run dan keluarkan event asset `silver_parquet` | - | 1 |
 
@@ -51,17 +52,20 @@ resolve_years ─► [task group per tahun, dipetakan]        ─► publish_sil
 - `schedule` berdasarkan asset `silver_parquet` (Airflow 3), plus bisa dipicu manual.
 
 ```text
-build_gold ─► quality_gate ─► notify_backend
+build_gold ─► quality_gate ─► quality_report ─► notify_backend
 ```
 
 | Task | Fungsi |
 | :--- | :--- |
 | `build_gold` | tabel `effort_monthly`, `effort_grid`, `effort_flag_yearly` dari seluruh silver yang ada; tulis ke direktori sementara lalu ganti nama atomik agar API tidak membaca file setengah jadi |
 | `quality_gate` | rekonsiliasi total `fishing_hours` gold vs silver; semua tahun di silver ada di gold; tidak ada tahun yang diminta tetapi hilang bila run berasal dari ingest penuh. Gagal berarti DAG merah dan **swap atomik tidak dilakukan** |
+| `quality_report` | gabungkan profil semua tahun, hasil validasi silver, dan hasil rekonsiliasi gate menjadi `data/_reports/quality.json` (dan `quality.md` untuk dibaca manusia): ringkasan per tahun, anomali (tahun dengan baris ditolak tinggi atau lonjakan nilai), versi record sumber, waktu run. Dibaca API dan ditampilkan di halaman `/pipeline` |
 | `notify_backend` | `POST /internal/cache/clear` (token admin) hanya setelah gate lulus |
 
-### DAG 3 (opsional, ditunda) — `gfw_release_check`
-Mingguan, membandingkan versi record di manifest dengan metadata Zenodo, dan hanya memberi notifikasi (tidak otomatis mengunduh).
+### DAG 3 — `gfw_release_check`
+- Mingguan (`@weekly`), satu task: bandingkan versi dan daftar file record Zenodo (`ZENODO_RECORD_ID`) dengan manifest.
+- Hasilnya hanya notifikasi dan penanda `new_release_available` di `data/_reports/release.json` (ditampilkan sebagai banner di halaman `/pipeline`). Tidak mengunduh atau memproses otomatis, karena versi baru bisa mengubah skema atau klasifikasi.
+- Mengecek Zenodo versi terbaru memakai concept DOI record (`10.5281/zenodo.14982711`), bukan record ID yang dipin, karena record ID tetap menunjuk versi lama.
 
 ### Umum
 - Task memanggil fungsi Python dari paket `app.pipeline` (terpasang di image Airflow) lewat `@task`; CLI `python -m app.pipeline` tetap ada untuk uji manual.
@@ -74,7 +78,9 @@ Mingguan, membandingkan versi record di manifest dengan metadata Zenodo, dan han
 - [ ] Image Airflow 3 dengan paket `app.pipeline` terpasang dan pool dibuat saat bootstrap
 - [ ] DAG `gfw_ingest_silver` dengan mapped task group, parameter, pool, retry
 - [ ] Asset `silver_parquet` dan event di `publish_silver`
+- [ ] Task `profile` per tahun dan `quality_report` (JSON + Markdown)
 - [ ] DAG `gfw_gold` terpicu asset, swap atomik, quality gate, notify backend
+- [ ] DAG `gfw_release_check` mingguan dengan banner di dashboard
 - [ ] Callback kegagalan
 - [ ] Tes `DagBag` (tanpa import error, struktur task, retry, pool) di CI
 - [ ] Uji end-to-end satu tahun kecil (2012), lalu 2012–2014, lalu semua tahun
@@ -85,6 +91,8 @@ Mingguan, membandingkan versi record di manifest dengan metadata Zenodo, dan han
 - Mematikan satu tahun secara sengaja (zip rusak) membuat tahun itu merah, tahun lain hijau, dan gold tetap dibangun dari tahun yang sukses dengan ringkasan yang menyebut tahun gagal.
 - `quality_gate` yang gagal tidak mengganti gold lama dan tidak membersihkan cache.
 - Run ulang tanpa `force` tidak mengunduh ulang.
+- `data/_reports/quality.json` terbentuk dan memuat semua tahun yang sukses, termasuk anomali yang dideteksi pada data uji yang sengaja dirusak.
+- `gfw_release_check` pada record yang sama melaporkan "tidak ada versi baru".
 - Hasil run nyata dicatat di plan ini setelah dijalankan.
 
 ## Risiko & Pertanyaan Terbuka

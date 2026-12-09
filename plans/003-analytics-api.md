@@ -44,7 +44,7 @@ Filter bersama: `year_from`, `year_to`, `flag`, `geartype`.
 
 - Kontrak dibekukan lewat OpenAPI; frontend men-generate tipe dari `/openapi.json`.
 - Cache respons in-memory (TTL) karena data berubah hanya saat pipeline jalan; cache dibersihkan lewat endpoint internal `POST /internal/cache/clear` (token admin) yang dipanggil task terakhir DAG Airflow.
-- Router `pipeline` hanya klien tipis ke Airflow REST API (lihat plan 002); client-nya berada di layer repository.
+- Router `pipeline` hanya klien tipis ke Airflow REST API (lihat plan 006); client-nya berada di layer repository. Ia juga menyajikan `GET /api/pipeline/report` yang membaca `data/_reports/quality.json` dan `release.json` (read-only, terbuka) untuk halaman `/pipeline`.
 - Error seragam: `{ "error": { "code", "message" } }`.
 
 ## Checklist
