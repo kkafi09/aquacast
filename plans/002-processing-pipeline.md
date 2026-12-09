@@ -52,20 +52,20 @@ Satu instance PostgreSQL melayani dua database: `airflow` (metadata Airflow) dan
 - DDL (tabel, indeks, peran) disimpan sebagai berkas SQL di `pipeline/sql/` dan dijalankan saat bootstrap; peran `pipeline_writer` (menulis) dan `dashboard_ro` (hanya `SELECT`).
 - **Pemuatan:** tabel gold kecil ditulis Spark lewat JDBC ke schema staging `gold_next` (JAR driver PostgreSQL ada di image Airflow); tabel besar (prediksi) dimuat dengan `COPY` dari pandas/psycopg karena jauh lebih cepat daripada JDBC. Indeks dibuat setelah pemuatan, lalu `ANALYZE`.
 - **Swap atomik:** dalam satu transaksi `ALTER SCHEMA gold RENAME TO gold_old; ALTER SCHEMA gold_next RENAME TO gold; DROP SCHEMA gold_old CASCADE` dan satu baris baru di `ops.data_version`. Dashboard tidak pernah melihat tabel setengah jadi.
-- Dashboard memakai `ops.data_version` sebagai kunci cache.
+- API memakai `ops.data_version` sebagai kunci cache.
 - Indeks utama: `gold.effort_grid (year, geartype)` dan `(cell_lat, cell_lon)`, `ml.predictions_cell (month, lat, lon)`.
 - `effort_cell_month` tidak masuk PostgreSQL karena ukurannya (puluhan juta baris pada data penuh, belum diukur) tidak sepadan dengan RAM server; yang masuk hanya agregat dan prediksi.
 
 ### Konfigurasi Spark (server RAM ~6 GB)
 - Mode `local[N]` (`SPARK_LOCAL_CORES`, default 2), satu `SparkSession` per task Airflow, dibuat oleh `shared/spark.py` dengan konfigurasi dari env.
 - `spark.driver.memory` default 2g; `spark.sql.shuffle.partitions` 16–32 (bawaan 200 terlalu banyak untuk data ini); Adaptive Query Execution aktif; `spark.local.dir` di volume `data/_spark_tmp` agar shuffle tidak memenuhi `/tmp`.
-- Silver, `effort_cell_month`, dan tabel fitur ditulis sebagai Parquet zstd dipartisi `year/month`. Hasil serving ditulis ke PostgreSQL (lihat bagian berikutnya), jadi dashboard tidak membaca Parquet dan tidak butuh Spark atau akses ke volume.
+- Silver, `effort_cell_month`, dan tabel fitur ditulis sebagai Parquet zstd dipartisi `year/month`. Hasil serving ditulis ke PostgreSQL (lihat bagian berikutnya), jadi API tidak membaca Parquet dan tidak butuh Spark atau akses ke volume.
 - Pool Airflow `heavy` bernilai 1 slot (dipakai bersama pelatihan ML): dua session Spark, atau Spark bersamaan dengan pelatihan, pada RAM ini berisiko OOM.
 
 ### Orkestrasi (Airflow)
 - Logika tetap di `pipeline/`; DAG hanya memanggil tahap lewat fungsi atau CLI `python -m pipeline <stage> --year YYYY`, jadi bisa dijalankan tanpa Airflow.
 - Struktur DAG (dua DAG: `gfw_pipeline` dan `gfw_train`), pool, retry, dan pemicu didefinisikan di [plan 006](006-airflow-dags.md). Plan ini hanya menyediakan fungsi `silver` dan `gold` yang idempoten per tahun.
-- Hanya Airflow yang memakai volume `data/` (raw, silver, fitur, artefak model); dashboard cukup terhubung ke PostgreSQL.
+- Hanya Airflow yang memakai volume `data/` (raw, silver, fitur, artefak model); API cukup terhubung ke PostgreSQL.
 - Pipeline dipicu dari UI atau CLI Airflow (`airflow dags trigger gfw_pipeline --conf '{"years": [2012, 2013]}'`); tidak ada API perantara.
 
 ## Checklist

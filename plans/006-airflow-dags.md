@@ -64,8 +64,8 @@ build_features ─► train (dipetakan per model) ─► evaluate ─► select_
 - Task memanggil fungsi dari paket `pipeline` (terpasang di image Airflow) lewat `@task`; CLI `python -m pipeline` tetap ada untuk uji manual.
 - Pool dibuat saat bootstrap image (`airflow pool set`): `zenodo_download` (2) dan `heavy` (1). Pool `heavy` dipakai Spark dan pelatihan ML sekaligus sehingga keduanya tidak pernah berjalan bersamaan (RAM server ~6 GB). Nilai slot dari env.
 - Pemicu: UI Airflow atau `airflow dags trigger gfw_pipeline --conf '{"years": [2012, 2013]}'`. Tidak ada API perantara.
-- Dashboard tahu data baru dari `ops.data_version` (versi gold dan model terbaru), bukan dari notifikasi.
-- Log task di volume; ringkasan kualitas dibaca dashboard dari tabel `ops.*`.
+- API tahu data baru dari `ops.data_version` (versi gold dan model terbaru), membuang cache-nya sendiri, bukan lewat notifikasi.
+- Log task di volume; ringkasan kualitas dibaca API dari tabel `ops.*`.
 - Callback kegagalan cukup menulis ke log.
 
 ## Checklist

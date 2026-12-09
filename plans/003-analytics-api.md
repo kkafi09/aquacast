@@ -1,15 +1,81 @@
-# 003 — Analytics API (FastAPI)
+# 003 — Analytics API (FastAPI, Layered)
 
-**Status:** Dibatalkan (mode hemat)
+**Status:** Pending Review
+**Bergantung pada:** 002 (schema `gold`, `ops`); endpoint prediksi bergantung pada 007 (schema `ml`)
 
-## Alasan
-FastAPI dibuang atas keputusan pengguna. Proposal Aquacast juga menyebut API hanya opsional. Dashboard Streamlit terhubung langsung ke PostgreSQL dengan peran baca-saja (lihat [plan 004](004-dashboard-streamlit.md)).
+## Konteks & Tujuan
+REST API read-only di atas **PostgreSQL** untuk dashboard TanStack (plan 004). API tidak membaca Parquet dan tidak memuat Spark atau library ML; semua hasil sudah dihitung di muka oleh DAG (plan 006) dan disimpan di schema `gold`, `ml`, dan `ops`.
 
-## Dampak
-- Satu kontainer, arsitektur berlapis backend, klien REST Airflow, token admin, endpoint `/internal/*`, dan cache server ikut hilang.
-- Pipeline dipicu dari UI atau CLI Airflow, bukan dari API.
-- Invalidasi cache dashboard memakai `ops.data_version`, bukan endpoint pembersih cache.
-- Batas ukuran data untuk peta dan prediksi dipindahkan ke lapisan data di dashboard.
+Non-goals: autentikasi pengguna, penulisan data, pemicu pipeline dari API (DAG dipicu lewat UI atau CLI Airflow).
 
-## Bila diaktifkan kembali
-Aturan bisnis dan pembacaan data yang kini ada di `dashboard/src/dashboard/data/` dapat dipindahkan ke layanan FastAPI berlapis (router → service → repository) tanpa mengubah skema PostgreSQL. Draf endpoint lama ada di riwayat git (`git log -- plans/003-analytics-api.md`).
+## Arsitektur Berlapis (adaptasi Python)
+
+| Layer kplan | Implementasi FastAPI |
+| :--- | :--- |
+| Presentation | `*_router.py`: parsing query, validasi Pydantic, status code. Tanpa SQL. |
+| Service | `*_service.py`: aturan bisnis, validasi rentang tahun, batas sel peta, pemilihan tabel. Tanpa objek HTTP. |
+| Repository | `*_repository.py`: SQL parametris (SQLAlchemy Core + psycopg) ke PostgreSQL. |
+| Domain & shared | `schemas.py` (Pydantic), `errors.py` (`NotFoundError`, `ValidationError`), `shared/db.py` (engine, pool kecil) |
+
+```text
+backend/app/modules/
+├── overview/      # KPI ringkasan
+├── trends/        # deret waktu, musiman, anomali
+├── flags/         # ranking dan perbandingan negara
+├── gears/         # distribusi geartype
+├── map/           # sel grid untuk peta panas
+├── predictions/   # model, seri, peta, forecast, importansi
+├── pipeline/      # laporan kualitas dan ringkasan run (ops.*)
+└── meta/          # daftar flag, geartype, rentang tahun
+```
+
+Koneksi memakai peran `dashboard_ro` (hanya `SELECT`) lewat `DATABASE_URL`.
+
+## Endpoint (v1)
+
+| Method | Path | Fungsi |
+| :--- | :--- | :--- |
+| GET | `/health` | liveness (termasuk ping database) |
+| GET | `/api/meta` | opsi filter dan rentang data |
+| GET | `/api/overview` | 6 KPI: total fishing hours, total hours, jumlah flag aktif, flag teratas, geartype teratas, rasio fishing (tanpa "kapal aktif" karena kapal unik tidak bisa dihitung dari dataset ini) |
+| GET | `/api/trends/monthly` | deret waktu bulanan |
+| GET | `/api/trends/yearly` | agregat tahunan |
+| GET | `/api/trends/seasonality` | profil musiman bulan-dalam-tahun |
+| GET | `/api/trends/anomalies` | bulan dengan z-score tinggi terhadap baseline musiman |
+| GET | `/api/flags/ranking` | top N negara |
+| GET | `/api/gears/distribution` | porsi per geartype |
+| GET | `/api/map/grid` | sel 1° (tahun, geartype, flag opsional) |
+| GET | `/api/predictions/models` | daftar model, metrik MAE/RMSE/R² (per tahun, per kelompok sel), baseline, model terpilih, konfigurasi split |
+| GET | `/api/predictions/series` | aktual vs prediksi agregat per bulan (semua model; 2024 berlabel provisional) |
+| GET | `/api/predictions/map` | sel 0,1° pada bulan tertentu: aktual, prediksi, galat (dengan `bbox` dan batas jumlah sel) |
+| GET | `/api/predictions/forecast` | prediksi bulan berikutnya (Jan 2025) per sel, berlabel provisional |
+| GET | `/api/predictions/importance` | importansi fitur |
+| GET | `/api/pipeline/report` | laporan kualitas data dan ringkasan run terakhir dari `ops.quality_report` dan `ops.run_summary` |
+
+Filter bersama: `year_from`, `year_to`, `flag`, `geartype`. Endpoint `predictions/*` menerima `model`, `month`, dan `bbox`.
+
+- Kontrak dibekukan lewat OpenAPI; frontend men-generate tipe dari `/openapi.json`.
+- Agregasi didorong ke SQL dengan indeks dan `LIMIT`; endpoint peta membatasi jumlah sel dan menurunkan resolusi bila bounding box terlalu besar.
+- Cache respons in-memory per `ops.data_version`: tiap request (atau TTL pendek) membaca baris terbaru `ops.data_version`, dan cache dibuang bila berubah. Tidak ada endpoint pembersih cache atau token admin.
+- Error seragam: `{ "error": { "code", "message" } }`.
+
+## Checklist
+- [ ] Scaffold `backend/` (`uv`, FastAPI, SQLAlchemy, psycopg, pydantic-settings, `ruff`)
+- [ ] `shared/db.py` engine read-only dan pembaca `ops.data_version`
+- [ ] Modul `meta`, `overview`, `trends`, `flags`, `gears`, `map`, `pipeline`
+- [ ] Modul `predictions` (setelah plan 007)
+- [ ] Handler error dan CORS (origin dari env)
+- [ ] Ekspor `openapi.json`
+- [ ] Dockerfile dan service di `docker-compose.yml`
+
+## Verifikasi & Acceptance (manual)
+- Semua endpoint 200 pada gold hasil data nyata (2012–2016), dan respons kosong yang jelas bila tabel belum terisi.
+- Parameter tidak valid menghasilkan 422 dengan format error seragam.
+- `/api/map/grid` untuk satu tahun diukur dan dicatat; target awal < 500 ms (asumsi).
+- Tidak ada SQL di layer router; `ruff check` lulus.
+- Menjalankan ulang DAG menaikkan `ops.data_version` dan respons berubah tanpa restart API.
+
+## Risiko & Pertanyaan Terbuka
+- Ukuran respons peta bisa besar; perlu batas sel dan bounding box dari klien.
+- Latensi bergantung pada indeks dan ukuran tabel di PostgreSQL yang belum diukur.
+- Skema PostgreSQL menjadi kontrak bersama pipeline dan API; perubahan skema harus mengubah DDL di `pipeline/sql/` dan repository.

@@ -66,7 +66,7 @@ Hasil untuk dashboard disimpan di PostgreSQL (schema `ml`, dimuat ke `ml_next` l
 | `ml.predictions_series` | aktual vs prediksi **semua model dan baseline**, diagregasi per bulan (dan per kelompok sel) |
 | `ml.predictions_cell` | aktual vs prediksi per sel 0,1° × bulan untuk **model terpilih saja**: test 2023, 2024 (provisional), dan bulan ke depan (Jan 2025) |
 
-- Prediksi **dihitung di muka** oleh DAG; dashboard hanya menjalankan `SELECT`. Image dashboard tidak memuat scikit-learn, XGBoost, atau Spark.
+- Prediksi **dihitung di muka** oleh DAG; API hanya menjalankan `SELECT`. Image backend dan frontend tidak memuat scikit-learn, XGBoost, atau Spark.
 - `predictions_cell` hanya untuk model terpilih dan sel aktif agar ukurannya terkendali (jumlah baris dihitung dulu: sel aktif × sekitar 25 bulan; bila terlalu besar untuk RAM server, dibatasi ke sel dengan effort di atas ambang atau ke bounding box).
 - Prediksi "bulan berikutnya" untuk Januari 2025 memakai model terpilih dan data sampai Desember 2024 (provisional); diberi label jelas di dashboard.
 

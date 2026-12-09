@@ -148,29 +148,40 @@
 
   <div class="link"><svg viewBox="0 0 14 18"><path d="M7 0v14M2 10l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><em>SELECT read-only (dashboard_ro), kunci cache dari ops.data_version</em></div>
 
-  <section class="layer" style="--c: var(--a-c5)">
-    <h2>4 · Dashboard AquaCast <span>Streamlit · tanpa login · tanpa API perantara</span></h2>
+  <section class="layer" style="--c: var(--a-c2)">
+    <h2>4 · API <span>FastAPI · read-only · berlapis</span></h2>
     <div class="row r3">
-      <div class="box"><b>Lapisan data</b><small>pembaca Parquet dengan filter partisi dan batas baris</small></div>
-      <div class="box"><b>Halaman Streamlit</b><small>filter di query params, st.cache_data</small></div>
-      <div class="box"><b>Plotly · pydeck</b><small>tren, musiman, peta panas, aktual vs prediksi</small></div>
+      <div class="box"><b>Router</b><small>validasi Pydantic, OpenAPI, tanpa SQL</small></div>
+      <div class="box"><b>Service</b><small>aturan bisnis, batas sel peta, bounding box</small></div>
+      <div class="box"><b>Repository</b><small>SQL parametris ke PostgreSQL, cache per <code>ops.data_version</code></small></div>
+    </div>
+  </section>
+
+  <div class="link"><svg viewBox="0 0 14 18"><path d="M7 0v14M2 10l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><em>HTTP JSON, tipe TypeScript dari openapi.json</em></div>
+
+  <section class="layer" style="--c: var(--a-c5)">
+    <h2>5 · Dashboard AquaCast <span>TanStack · tanpa login</span></h2>
+    <div class="row r3">
+      <div class="box"><b>Router · Query</b><small>filter di URL search params, cache fetch</small></div>
+      <div class="box"><b>Table · Recharts</b><small>ranking negara, tren, musiman, aktual vs prediksi</small></div>
+      <div class="box"><b>MapLibre</b><small>peta panas grid dengan bounding box</small></div>
     </div>
     <div class="tags">
-      <span class="tag">Ringkasan</span><span class="tag">Tren</span><span class="tag">Peta</span>
-      <span class="tag">Prediksi</span><span class="tag">Model</span><span class="tag">Pipeline</span>
+      <span class="tag">Dashboard</span><span class="tag">Tren</span><span class="tag">Prediksi</span><span class="tag">Model</span>
+      <span class="tag">Negara</span><span class="tag">Peta</span><span class="tag">Pipeline</span>
     </div>
   </section>
 
   <div class="link"><svg viewBox="0 0 14 18"><path d="M7 0v14M2 10l5 6 5-6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><em>dijalankan lewat docker-compose lokal</em></div>
 
   <section class="layer" style="--c: var(--a-muted)">
-    <h2>5 · Menjalankan <span>mode hemat</span></h2>
+    <h2>6 · Menjalankan <span>mode hemat</span></h2>
     <div class="row r3">
       <div class="box"><b>airflow</b><small>metadata di PostgreSQL (database airflow)</small></div>
-      <div class="box"><b>dashboard</b><small>Streamlit :8501</small></div>
-      <div class="box"><b>volume data/</b><small>bersama Airflow (tulis) dan dashboard (baca)</small></div>
+      <div class="box"><b>backend · frontend</b><small>FastAPI :8000 · TanStack lewat nginx</small></div>
+      <div class="box"><b>volume data/</b><small>hanya dipakai Airflow</small></div>
     </div>
-    <small style="display:block;margin-top:8px;color:var(--a-muted);font-size:11px">Ditunda: Coolify, Traefik, CI/CD. Dibatalkan: FastAPI. Random Forest ditunda.</small>
+    <small style="display:block;margin-top:8px;color:var(--a-muted);font-size:11px">Ditunda: Coolify, Traefik, CI/CD. Random Forest ditunda.</small>
   </section>
 
 </div>

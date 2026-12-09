@@ -45,7 +45,7 @@
 </head>
 <body>
 
-<svg viewBox="0 0 728 520" role="img" aria-label="Arsitektur high-level: browser, dashboard Streamlit membaca PostgreSQL, Airflow dengan PySpark menulis ke PostgreSQL dan volume, Zenodo sebagai sumber; Coolify, CI/CD dan FastAPI ditunda">
+<svg viewBox="0 0 728 520" role="img" aria-label="Arsitektur high-level: browser, dashboard TanStack memanggil FastAPI yang membaca PostgreSQL, Airflow dengan PySpark menulis ke PostgreSQL dan volume, Zenodo sebagai sumber; Coolify dan CI/CD ditunda">
   <defs>
     <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ah"/></marker>
     <marker id="ahh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ah hot"/></marker>
@@ -65,12 +65,16 @@
   <text class="t-frame" x="364" y="84" text-anchor="middle">MESIN LOKAL · DOCKER COMPOSE</text>
 
   <g style="--c: var(--a-c5)">
-    <rect class="app" x="24" y="100" width="220" height="132" rx="10"/>
+    <rect class="app" x="24" y="100" width="220" height="80" rx="10"/>
     <text class="t-title" x="134" y="120" text-anchor="middle">Dashboard · AquaCast</text>
-    <text class="t-sub" x="134" y="134" text-anchor="middle">Streamlit · :8501</text>
-    <rect class="chip" x="36" y="146" width="196" height="22" rx="6"/><text class="t-sub" x="134" y="161" text-anchor="middle" style="fill:var(--a-fg)">halaman Streamlit · Plotly · pydeck</text>
-    <rect class="chip" x="36" y="174" width="196" height="22" rx="6"/><text class="t-sub" x="134" y="189" text-anchor="middle" style="fill:var(--a-fg)">SQLAlchemy · st.cache_data</text>
-    <text class="t-lbl" x="134" y="217" text-anchor="middle">tanpa Spark, tanpa volume data</text>
+    <text class="t-sub" x="134" y="134" text-anchor="middle">TanStack (React) · nginx</text>
+    <rect class="chip" x="36" y="144" width="196" height="26" rx="6"/><text class="t-sub" x="134" y="161" text-anchor="middle" style="fill:var(--a-fg)">Router · Query · Table · MapLibre</text>
+  </g>
+  <g style="--c: var(--a-c2)">
+    <rect class="app" x="24" y="200" width="220" height="80" rx="10"/>
+    <text class="t-title" x="134" y="220" text-anchor="middle">API · FastAPI</text>
+    <text class="t-sub" x="134" y="234" text-anchor="middle">:8000 · berlapis · read-only</text>
+    <rect class="chip" x="36" y="244" width="196" height="26" rx="6"/><text class="t-sub" x="134" y="261" text-anchor="middle" style="fill:var(--a-fg)">SQLAlchemy · cache per data_version</text>
   </g>
 
   <g style="--c: var(--a-c3)">
@@ -105,27 +109,28 @@
   <text class="t-lbl" x="142" y="76">HTTP</text>
   <path class="edge" d="M595 48 V100" marker-end="url(#ah)"/>
   <text class="t-lbl" x="587" y="76" text-anchor="end">unduh zip + md5</text>
-  <path class="edge" d="M134 232 V344 H250" marker-end="url(#ah)"/>
-  <text class="t-lbl" x="142" y="290">SELECT</text>
-  <text class="t-lbl" x="142" y="302">(dashboard_ro)</text>
+  <path class="edge" d="M134 180 V200" marker-end="url(#ah)"/>
+  <text class="t-lbl" x="142" y="193">/api</text>
+  <path class="edge" d="M134 280 V344 H250" marker-end="url(#ah)"/>
+  <text class="t-lbl" x="142" y="304">SELECT</text>
+  <text class="t-lbl" x="142" y="316">(dashboard_ro)</text>
   <path class="edge hot" d="M498 280 V344 H490" marker-end="url(#ahh)"/>
   <text class="t-lbl" x="506" y="304" style="fill:var(--a-c3)">tulis</text>
   <text class="t-lbl" x="506" y="316" style="fill:var(--a-c3)">JDBC · COPY</text>
   <path class="edge hot" d="M640 280 V312" marker-end="url(#ahh)"/>
   <text class="t-lbl" x="648" y="300" style="fill:var(--a-c3)">baca · tulis</text>
-  <path class="edge" d="M244 165 H470" stroke-dasharray="4 3" marker-end="url(#ah)"/>
-  <text class="t-lbl" x="357" y="158" text-anchor="middle">tautan ke UI Airflow</text>
 
   <rect class="frame" x="8" y="438" width="712" height="64" rx="10"/>
-  <text class="t-frame" x="22" y="456">DITUNDA / DIBATALKAN (MODE HEMAT)</text>
-  <text class="t-sub" x="22" y="476">Coolify + Traefik + CI/CD (GitHub Actions, Docker Hub) ditunda · FastAPI dibatalkan · Random Forest ditunda</text>
+  <text class="t-frame" x="22" y="456">DITUNDA (MODE HEMAT)</text>
+  <text class="t-sub" x="22" y="476">Coolify + Traefik + CI/CD (GitHub Actions, Docker Hub) ditunda · Random Forest ditunda</text>
   <text class="t-sub" x="22" y="492">Pengembangan memakai 2012–2016; run penuh 2012–2024 hanya di akhir</text>
 </svg>
 
 <table>
   <thead><tr><th>Komponen</th><th>Aplikasi</th><th>Peran</th></tr></thead>
   <tbody>
-    <tr><td>Dashboard</td><td>Streamlit, Plotly, pydeck, SQLAlchemy</td><td>AquaCast: antarmuka interaktif; membaca PostgreSQL dengan peran baca-saja, tanpa API perantara</td></tr>
+    <tr><td>Dashboard</td><td>TanStack (Vite, React, Router, Query, Table), Tailwind, shadcn/ui, MapLibre</td><td>AquaCast: antarmuka interaktif tanpa login; memanggil API</td></tr>
+    <tr><td>API</td><td>FastAPI, SQLAlchemy, psycopg</td><td>Read-only atas PostgreSQL (peran baca-saja); kontrak OpenAPI</td></tr>
     <tr><td>Database hasil</td><td>PostgreSQL (schema <code>gold</code>, <code>ml</code>, <code>ops</code>)</td><td>Agregat gold, metrik dan prediksi model, laporan kualitas; swap schema atomik</td></tr>
     <tr><td>Orkestrasi</td><td>Airflow 3.x (LocalExecutor); metadata di PostgreSQL</td><td>Dua DAG: <code>gfw_pipeline</code> dan <code>gfw_train</code>, dipicu manual</td></tr>
     <tr><td>Processing</td><td>PySpark (mode lokal, JDK 17), paket Python <code>pipeline</code></td><td>Unduh, silver, gold, kualitas data, fitur; tulis ke PostgreSQL lewat JDBC atau COPY</td></tr>
