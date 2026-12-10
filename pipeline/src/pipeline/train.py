@@ -181,11 +181,17 @@ def _predict(models: dict, df: pd.DataFrame) -> dict[str, np.ndarray]:
     return preds
 
 
+_ACC_COLS = ["n", "ae", "se", "y", "y2", "lae", "lse", "ly", "ly2"]
+
+
 class Acc:
     """akumulator n, sum |e|, sum e^2, sum y, sum y^2 pada skala asli dan log."""
 
     def __init__(self):
         self.v = np.zeros(11)
+
+    def add_sums(self, row):
+        self.v[:9] += row
 
     def add(self, y, p):
         e = p - y
@@ -228,29 +234,29 @@ def evaluate(run_id: str) -> dict:
             continue
         preds = _predict(models, df)
         y = df["target"].to_numpy(dtype=np.float64)
-        sp = df["target_year"].map(split.label).to_numpy()
-        yr = df["target_year"].to_numpy()
-        grp = df["cell_group"].to_numpy()
-        month = df["target_date"].astype(str).to_numpy()
+        ly = _log(y)
+        base = pd.DataFrame({
+            "split": df["target_year"].map(split.label).to_numpy(),
+            "year": df["target_year"].to_numpy(),
+            "grp": df["cell_group"].to_numpy(),
+            "month": df["target_date"].astype(str).to_numpy(),
+            "n": 1.0, "y": y, "y2": y * y, "ly": ly, "ly2": ly * ly,
+        })
         for n in names:
             p = preds[n]
-            for s_ in ("val", "test", "extra"):
-                msk = sp == s_
-                if not msk.any():
-                    continue
-                acc[(n, s_, "overall", "all")].add(y[msk], p[msk])
-                for yv in np.unique(yr[msk]):
-                    mm = msk & (yr == yv)
-                    acc[(n, s_, "year", str(int(yv)))].add(y[mm], p[mm])
-                for g in np.unique(grp[msk]):
-                    mm = msk & (grp == g)
-                    acc[(n, s_, "cell_group", str(g))].add(y[mm], p[mm])
-            for mo in np.unique(month):
-                mm = month == mo
-                series[(n, mo, "all", sp[mm][0])] += [mm.sum(), y[mm].sum(), p[mm].sum()]
-                for g in np.unique(grp[mm]):
-                    m2 = mm & (grp == g)
-                    series[(n, mo, str(g), sp[m2][0])] += [m2.sum(), y[m2].sum(), p[m2].sum()]
+            e, le = p - y, _log(p) - ly
+            g = base.assign(ae=np.abs(e), se=e * e, lae=np.abs(le), lse=le * le, p=p)
+            for scope, keys in (("all", ["split"]), ("year", ["split", "year"]), ("cell_group", ["split", "grp"])):
+                agg = g.groupby(keys, observed=True)[_ACC_COLS].sum()
+                for idx, row in agg.iterrows():
+                    idx = idx if isinstance(idx, tuple) else (idx,)
+                    sv = "all" if scope == "all" else str(int(idx[1]) if scope == "year" else idx[1])
+                    acc[(n, idx[0], "overall" if scope == "all" else scope, sv)].add_sums(row.to_numpy())
+            sm = g.groupby(["month", "grp", "split"], observed=True)[["n", "y", "p"]].sum()
+            for (mo, gr, sp_), row in sm.iterrows():
+                v = row.to_numpy()
+                series[(n, mo, str(gr), sp_)] += v
+                series[(n, mo, "all", sp_)] += v
     metrics = []
     for (n, s_, scope, sv), a in acc.items():
         metrics.append({"model": n, "is_baseline": n in BASELINES, "split": s_, "scope": scope, "scope_value": sv, **a.metrics()})
