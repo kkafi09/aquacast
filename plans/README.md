@@ -1,6 +1,6 @@
 # Plans: Mancing (AquaCast, GFW Fleet Monthly)
 
-Status keseluruhan: **Diimplementasi dan diuji pada subset 2012–2016** (mode hemat). Run penuh 2012–2024 dan PostgreSQL online belum dikerjakan.
+Status keseluruhan: **Diimplementasi dan diuji pada subset 2012–2016** (mode hemat). Produksi memakai salinan data di database aquacast pada PostgreSQL Voyager System. Run penuh 2012–2024 belum dikerjakan.
 
 Dataset: Global Fishing Watch "Global AIS-based Apparent Fishing Effort Dataset" v3.0, `fleet-monthly-10-v3` (sel 0,1°), 13 zip (2012–2024), ~1,1 GB terkompresi. Sumber: [Zenodo 14982712](https://zenodo.org/records/14982712). Lisensi CC BY-NC 4.0; sitasi wajib: Global Fishing Watch. 2025. Global AIS-based Apparent Fishing Effort Dataset, Version 3.0. https://doi.org/10.5281/zenodo.14982712. Data 2024 berstatus provisional.
 Skema: `date, year, month, cell_ll_lat, cell_ll_lon, flag, geartype, hours, fishing_hours, mmsi_present`.
@@ -14,7 +14,7 @@ Server pengembangan hanya ~6 GB RAM (±3 GB tersedia), jadi cakupan dipangkas:
 | Pengembangan memakai 2012–2016 (≈ 210 MB zip); run penuh 2012–2024 hanya di akhir | iterasi cepat dan aman memori |
 | Testing minimal: hanya satu tes anti-kebocoran ML (pytest) dan `ruff`; selebihnya pemeriksaan manual dan gate saat pipeline berjalan | tanpa tes DAG, tes UI, atau e2e |
 | 2 DAG (`gfw_pipeline`, `gfw_train`), tanpa asset dan tanpa jadwal berkala | lebih sedikit fitur Airflow 3 yang belum dicoba |
-| Coolify dan CI/CD ditunda; demo lewat `docker-compose` lokal | tidak butuh server |
+| Deploy Coolify manual untuk web dan API, CI/CD ditunda | pipeline tetap lokal |
 | Model: baseline, Linear Regression, XGBoost; Random Forest ditunda | lebih ringan di memori dan waktu |
 
 ## Stack
@@ -22,12 +22,12 @@ Server pengembangan hanya ~6 GB RAM (±3 GB tersedia), jadi cakupan dipangkas:
 | Layer | Pilihan | Catatan |
 | :--- | :--- | :--- |
 | Processing | **PySpark** (mode lokal) + Parquet | sesuai proposal; silver dan tabel fitur tetap Parquet |
-| Database hasil | **PostgreSQL** (schema `gold`, `ml`, `ops`) | **online** (server terkelola); gold, metrik, prediksi, dan laporan. Diakses pipeline (tulis) dan API (baca-saja) lewat `DATABASE_URL` |
+| Database hasil | **PostgreSQL** (schema `gold`, `ml`, `ops`) | **lokal di Docker dan salinan produksi di Voyager System**; gold, metrik, prediksi, dan laporan. Diakses pipeline (tulis) dan API (baca-saja) lewat `DATABASE_URL` |
 | Orkestrasi | **Airflow 3.x** | DAG memanggil paket `pipeline`; metadata di PostgreSQL kontainer lokal |
 | Machine learning | scikit-learn (Linear Regression), XGBoost | dilatih dan dievaluasi di DAG `gfw_train`; hasil dimuat ke schema `ml` |
-| API | **FastAPI** berlapis (SQLAlchemy, psycopg) | read-only atas PostgreSQL online dengan peran `dashboard_ro`; tanpa Spark dan library ML |
+| API | **FastAPI** berlapis (SQLAlchemy, psycopg) | read-only dengan `dashboard_ro` lokal dan `aquacast_dashboard_ro` di produksi; tanpa Spark dan library ML |
 | Dashboard | **TanStack** (Vite, React, Router, Query, Table), Tailwind + shadcn/ui | AquaCast; SPA yang memanggil FastAPI |
-| Menjalankan | Docker, `docker-compose` lokal (Airflow, API, frontend, metadata Airflow); hasil di PostgreSQL online | branch `dev` / `main` |
+| Menjalankan | Docker, `docker-compose` lokal (Airflow, API, frontend, metadata Airflow); hasil di PostgreSQL lokal | branch `dev` / `main` |
 
 ## Index plan
 
@@ -39,11 +39,21 @@ Server pengembangan hanya ~6 GB RAM (±3 GB tersedia), jadi cakupan dipangkas:
 | 007 | [ML: prediksi fishing effort bulan berikutnya](007-ml-forecasting.md) | Implemented | 002, 006 |
 | 003 | [Analytics API (FastAPI)](003-analytics-api.md) | Implemented | 002 (prediksi: 007) |
 | 004 | [Dashboard TanStack (AquaCast)](004-dashboard-tanstack.md) | Implemented | 003 (Prediksi dan Model: 007) |
-| 005 | [CI/CD & Coolify](005-cicd-coolify.md) | **Ditunda** | - |
+| 005 | [CI/CD & Coolify](005-cicd-coolify.md) | Deploy manual aktif, CI/CD ditunda | 003, 004 |
+
+## Menunggu peninjauan
+
+| Plan | Bergantung pada | Target |
+| --- | --- | --- |
+| [008 · Refactor UI AquaCast](008-refactor-ui-aquacast.md) | 003, 004 | Ringkasan manajemen dan tujuh halaman responsif |
+| [009 · Kesiapan proyek akhir](009-kesiapan-proyek-akhir.md) | 001, 002, 006, 007 | Bukti RPS, validitas publikasi, evaluasi dan demo |
+| [010 · Impor otomatis](010-impor-otomatis.md) | 008, 009 P0, 001–004, 006–007 | Unggah ZIP, progres Airflow dan pembaruan dashboard otomatis |
+
+Mulai dari integritas hasil 009 P0 dan audit UI 008. Sambungkan impor 010 setelah gate dan status publikasi siap. Gunakan hasil 009 P1 untuk memeriksa angka pada UI sebelum presentasi 009 P2.
 
 ## Urutan implementasi
 
-001 → 002 → 006 → 007 → 003 → 004. Nomor 005 (ditunda) dipertahankan agar penomoran tidak berubah. Kerangka 003 dan halaman non-prediksi 004 dapat mulai setelah 002; endpoint dan halaman prediksi menyusul setelah 007.
+001 → 002 → 006 → 007 → 003 → 004. Deploy manual 005 mengikuti 003 dan 004. Kerangka 003 dan halaman non-prediksi 004 dapat mulai setelah 002; endpoint dan halaman prediksi menyusul setelah 007.
 
 ## Pemetaan ke proposal "Aquacast" (Kelompok 7)
 
@@ -70,16 +80,16 @@ Server pengembangan hanya ~6 GB RAM (±3 GB tersedia), jadi cakupan dipangkas:
 1. Orkestrasi memakai Airflow 3.x; pemrosesan PySpark mode lokal; API FastAPI dan dashboard TanStack (berbeda dari proposal yang menyebut Streamlit).
 2. Cakupan global saja, tanpa filter region.
 3. Data diunduh dari Zenodo record 14982712 (fleet monthly) oleh task `ingest` di Airflow. Publik, tanpa kredensial; md5 resmi dipakai untuk verifikasi. Salinan lokal sudah ada di `data/_download/`.
-4. **Mode hemat** (lihat di atas): Coolify dan CI/CD ditunda, testing minimal, 2 DAG, 2012–2016 untuk pengembangan.
-5. Dashboard tanpa login, read-only. Pipeline (Airflow, PySpark) berjalan lokal.
-6. **Hasil disimpan di PostgreSQL online** (pipeline jalan lokal di Docker); FastAPI membacanya (peran baca-saja) dan dashboard TanStack memanggil FastAPI. Silver, tabel fitur, dan artefak model tetap berkas (Parquet dan joblib).
+4. **Mode hemat** (lihat di atas): deploy manual Coolify, CI/CD ditunda, testing minimal, 2 DAG, 2012–2016 untuk pengembangan.
+5. Dashboard pembaca tanpa login, read-only. Plan 010 mengusulkan akses operator terpisah untuk impor. Pipeline (Airflow, PySpark) berjalan lokal.
+6. Pipeline menulis ke PostgreSQL lokal. FastAPI produksi membaca salinan gold, ml dan ops dari database aquacast di Voyager System. Silver, fitur dan artefak model tetap lokal.
 
 ## Pertanyaan terbuka
 
 - Patch version Airflow 3.x dan library lain dipin saat implementasi.
 - Pembagian tahun train/validation/test dan perlakuan 2024 (plan 007) disepakati kelompok.
 - Memori Spark pada 2023–2024 belum diukur; run penuh baru dilakukan di akhir.
-- Penyedia, kuota penyimpanan, batas koneksi, dan allowlist IP PostgreSQL online belum ditentukan.
+- Sinkronisasi otomatis dari pipeline lokal ke database produksi belum diaktifkan.
 - Ukuran tabel hasil di PostgreSQL (khususnya `ml.predictions_cell`) dan throughput JDBC belum diukur.
 
 ## Status implementasi
@@ -87,6 +97,6 @@ Server pengembangan hanya ~6 GB RAM (±3 GB tersedia), jadi cakupan dipangkas:
 | :--- | :--- |
 | 001, 002, 006, 007 | diimplementasi, diuji end-to-end lewat Airflow pada 2012–2016 |
 | 003 (FastAPI), 004 (TanStack) | diimplementasi, diuji terhadap data nyata 2012–2016 di PostgreSQL lokal |
-| 005 | ditunda |
+| 005 | deploy manual, CI/CD ditunda |
 
 Menjalankan: salin `.env.example` ke `.env`, `docker compose up -d postgres airflow backend frontend`, `docker compose run --rm pipeline db-init`, lalu picu DAG dari UI Airflow (http://localhost:8080). Dashboard di http://localhost:3000.

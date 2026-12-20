@@ -1,8 +1,25 @@
 # 005 — CI/CD & Coolify
 
-**Status:** Ditunda (mode hemat)
+**Status** · Deploy manual disetujui 20 Desember 2026. CI/CD tetap ditunda.
 
-> Catatan: ditunda sampai ada server dan kebutuhan deploy publik. Isi di bawah ditulis sebelum FastAPI dibuang (plan 003 dibatalkan) dan sebelum mode hemat, jadi bagian backend/FE/webhook perlu direvisi saat plan ini diaktifkan. Untuk sekarang demo berjalan lewat `docker-compose` lokal (plan 001).
+## Cakupan aktif
+
+- Project Kuliah ITS, environment production di voyager-console.kafi.gg. FastAPI di https://api-aquacast.kafi.gg dan TanStack di https://aquacast.kafi.gg.
+- Gunakan kontainer terpisah dan HTTPS. Database aquacast di PostgreSQL Voyager System, diakses API lewat jaringan internal Coolify. Salin hasil gold, ml dan ops dari Docker lokal tanpa metadata Airflow, akun lokal atau data mentah. FastAPI menggunakan peran baca-saja aquacast_dashboard_ro.
+- Airflow dan PySpark tetap lokal. Impor otomatis plan 010 belum termasuk. Periksa health, periode, ringkasan, prediksi dan akses frontend ke API setelah deploy.
+
+## Pengemasan manual
+
+Repositori lokal belum memiliki remote. Gunakan docker/coolify_dockerfile.py untuk menghasilkan Dockerfile mandiri dari HEAD tanpa .env dan tanpa mengunggah image ke registry publik. Periksa tipe frontend secara lokal sebelum build. Nginx produksi meneruskan /api dan /health ke api-aquacast.kafi.gg lewat HTTPS dengan pemeriksaan sertifikat dan resolusi DNS saat permintaan masuk. Ini memungkinkan frontend menyala saat backend sedang diganti. Konfigurasi Docker Compose lokal tetap terpisah.
+
+## Hasil deploy manual 20 Desember 2026
+
+- Sumber aplikasi dari commit c924be1. Coolify melaporkan aquacast-frontend dan aquacast-backend sehat. Kedua domain lulus verifikasi HTTPS. Pengujian HTTP mencakup tujuh rute, aset JS/CSS, worker MapLibre, health, API peta dan prediksi.
+- Respons overview, meta, models dan pipeline/report cocok dengan lokal. Dataset 2012–2016, model tr2. Database produksi berisi 327.371 baris effort_grid dan 260.000 predictions_cell. Pemeriksaan hak tulis akun dashboard menemukan nol tabel yang dapat diubah di gold, ml dan ops.
+- Untuk pembaruan kode, dari root jalankan python3 docker/coolify_dockerfile.py backend atau frontend. Gunakan keluaran sebagai Dockerfile aplikasi terkait di Coolify. Generator hanya mengambil berkas aplikasi yang sudah di-commit. Jalankan bun run typecheck di frontend terlebih dahulu. Salinan data dan pembaruan aplikasi dikelola terpisah.
+
+## Usulan CI/CD lanjutan yang ditunda
+
 **Bergantung pada:** 003, 004
 
 ## Konteks & Tujuan
