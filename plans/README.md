@@ -7,7 +7,7 @@ Skema: `date, year, month, cell_ll_lat, cell_ll_lon, flag, geartype, hours, fish
 
 ## Mode hemat
 
-Server pengembangan hanya ~6 GB RAM (±3 GB tersedia), jadi cakupan dipangkas:
+Host pengembangan hanya **6 CPU dan 6 GB RAM** (±2,6 GB tersedia saat layanan host lain jalan) dan dipakai **bergantian dengan proyek lain (`ktodo` di thread lain)**, jadi cakupan dan pemakaian resource dibatasi:
 
 | Pemangkasan | Dampak |
 | :--- | :--- |
@@ -16,6 +16,22 @@ Server pengembangan hanya ~6 GB RAM (±3 GB tersedia), jadi cakupan dipangkas:
 | 2 DAG (`gfw_pipeline`, `gfw_train`), tanpa asset dan tanpa jadwal berkala | lebih sedikit fitur Airflow 3 yang belum dicoba |
 | Deploy Coolify manual untuk web dan API, CI/CD ditunda | pipeline tetap lokal |
 | Model: baseline, Linear Regression, XGBoost; Random Forest ditunda | lebih ringan di memori dan waktu |
+
+### Batas resource lokal (berbagi host dengan `ktodo`)
+
+Dua mode kerja lokal:
+- **Mode ringan (UI/API, default):** nyalakan hanya `postgres`, `backend`, `frontend` (`docker compose up -d postgres backend frontend`), tanpa `airflow`. Total batas kontainer **1,5 CPU / 704 MB RAM**, aman berjalan paralel dengan kerja ringan di `ktodo`.
+- **Mode berat (Airflow, PySpark, ML, build image):** **harus bergantian dengan `ktodo`** (jangan bersamaan dengan build/test/workload berat lain). Cek `free -h` dan `docker ps` dulu sebelum menyalakan atau memicu tugas berat, dan hentikan `airflow` (atau seluruh stack dengan `docker compose stop`) saat selesai atau sebelum berpindah ke `ktodo`.
+
+| Komponen | CPU | RAM | Batas tambahan |
+| :--- | :--- | :--- | :--- |
+| `postgres` | `0.75` | `384m` | `shared_buffers=128MB`, `work_mem=8MB`, `max_connections=60` |
+| `backend` | `0.5` | `256m` | tanpa `restart: unless-stopped` |
+| `frontend` | `0.25` | `64m` | tanpa `restart: unless-stopped` |
+| `airflow` | `2.0` | `2560m` | `PARALLELISM=2`, `MAX_ACTIVE_TASKS_PER_DAG=2`, `PARSING_PROCESSES=1`, pool `heavy=1`, tanpa `restart: unless-stopped` |
+| `pipeline` (CLI) | `2.0` | `2g` | dijalankan lewat `docker compose run --rm pipeline` |
+| Spark | 2 core | `1g`–`1200m` | `SPARK_LOCAL_CORES=2`, `SPARK_DRIVER_MEMORY=1g`–`1200m`, `SPARK_SHUFFLE_PARTITIONS=16` |
+| ML (`train.py`) | 2 thread | ikut batas kontainer | `ML_THREADS=2` (XGBoost, OpenMP, BLAS, MKL, NumExpr, PyArrow) |
 
 ## Stack
 
@@ -99,4 +115,4 @@ Mulai dari integritas hasil 009 P0 dan audit UI 008. Sambungkan impor 010 setela
 | 003 (FastAPI), 004 (TanStack) | diimplementasi, diuji terhadap data nyata 2012–2016 di PostgreSQL lokal |
 | 005 | deploy manual, CI/CD ditunda |
 
-Menjalankan: salin `.env.example` ke `.env`, `docker compose up -d postgres airflow backend frontend`, `docker compose run --rm pipeline db-init`, lalu picu DAG dari UI Airflow (http://localhost:8080). Dashboard di http://localhost:3000.
+Menjalankan: salin `.env.example` ke `.env`. Untuk **mode ringan** (UI/API), jalankan `docker compose up -d postgres backend frontend` (dashboard di http://localhost:3000). Untuk **mode berat** (memicu DAG, bergantian dengan `ktodo`), cek `free -h` dan `docker ps` dulu, jalankan `docker compose run --rm pipeline db-init` bila DB baru, lalu nyalakan `docker compose up -d airflow` dan picu DAG dari UI Airflow (http://localhost:8080). Setelah selesai atau saat berganti ke `ktodo`, hentikan dengan `docker compose stop airflow` atau `docker compose stop`.

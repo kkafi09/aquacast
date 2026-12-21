@@ -7,6 +7,7 @@ from pathlib import Path
 import joblib
 import numpy as np
 import pandas as pd
+import pyarrow as pa
 import pyarrow.dataset as ds
 import xgboost as xgb
 from sklearn.linear_model import LinearRegression
@@ -97,9 +98,18 @@ def _lr_pipeline():
     return make_pipeline(FunctionTransformer(_log_features, validate=False), StandardScaler(), LinearRegression())
 
 
-def _xgb(params: dict, n_jobs: int = 2):
+def _apply_thread_limits() -> int:
+    # batasi thread pyarrow agar host 6 cpu tidak jenuh
+    n = max(1, get_settings().ml_threads)
+    pa.set_cpu_count(n)
+    pa.set_io_thread_count(n)
+    return n
+
+
+def _xgb(params: dict, n_jobs: int | None = None):
+    jobs = max(1, get_settings().ml_threads if n_jobs is None else n_jobs)
     return xgb.XGBRegressor(
-        tree_method="hist", n_jobs=n_jobs, random_state=SEED, objective="reg:squarederror", **params
+        tree_method="hist", n_jobs=jobs, random_state=SEED, objective="reg:squarederror", **params
     )
 
 
@@ -131,6 +141,7 @@ def _cv_xgb(df: pd.DataFrame, grid: list[dict]) -> tuple[dict, list[dict]]:
 def train_model(run_id: str, model: str) -> dict:
     if model not in MODELS:
         raise ValueError(f"model tidak dikenal: {model}")
+    _apply_thread_limits()
     p = _params(run_id)
     split = _split(run_id)
     df = sample_train(run_id, split, int(p.get("sample_rows", 5_000_000)))
@@ -169,6 +180,7 @@ def _load_models(run_id: str) -> dict:
     if (out / "model_xgb.json").exists():
         m = xgb.XGBRegressor()
         m.load_model(str(out / "model_xgb.json"))
+        m.set_params(n_jobs=max(1, get_settings().ml_threads))
         models["xgb"] = m
     return models
 
@@ -219,6 +231,7 @@ class Acc:
 
 
 def evaluate(run_id: str) -> dict:
+    _apply_thread_limits()
     split = _split(run_id)
     models = _load_models(run_id)
     if not models:
@@ -340,6 +353,7 @@ def _cell_rows(run_id: str, model_name: str, models: dict, split: Split):
 
 
 def publish(run_id: str) -> dict:
+    _apply_thread_limits()
     out = _model_dir(run_id)
     cfg = json.loads((out / "config.json").read_text())
     split = _split(run_id)

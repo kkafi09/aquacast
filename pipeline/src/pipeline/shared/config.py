@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     spark_driver_memory: str = "1g"
     spark_local_cores: int = 2
     spark_shuffle_partitions: int = 16
+    ml_threads: int = 2
     pipeline_jdbc_jar: str = "/opt/jars/postgresql.jar"
 
     # sumber nama berkas dan checksum pada record zenodo
