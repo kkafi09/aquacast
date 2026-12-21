@@ -84,6 +84,16 @@ def series(
     return conn.execute(stmt).all()
 
 
+def importance_methods(conn: Connection, run_id: str, model: str) -> list[str]:
+    f = t.feature_importance
+    stmt = (
+        select(f.c.method)
+        .where(f.c.run_id == run_id, f.c.model == model)
+        .distinct()
+    )
+    return [r[0] for r in conn.execute(stmt).all()]
+
+
 def importance(conn: Connection, run_id: str, model: str, method: str | None, limit: int):
     f = t.feature_importance
     conds = [f.c.run_id == run_id, f.c.model == model]

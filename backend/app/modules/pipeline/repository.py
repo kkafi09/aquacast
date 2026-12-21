@@ -1,6 +1,7 @@
-from sqlalchemy import Connection, func, select
+from sqlalchemy import Connection, func, literal, select
 
 from app.shared import tables as t
+from app.shared.db import ops_schema_caps
 
 
 def latest_version(conn: Connection):
@@ -21,8 +22,9 @@ def latest_version_id(conn: Connection) -> int | None:
 
 def latest_version_by_kind(conn: Connection, kind: str):
     d = t.data_version
+    sgv = d.c.source_gold_version if ops_schema_caps(conn)["source_gold_version"] else literal(None)
     stmt = (
-        select(d.c.id, d.c.kind, d.c.run_id, d.c.created_at, d.c.source_gold_version)
+        select(d.c.id, d.c.kind, d.c.run_id, d.c.created_at, sgv)
         .where(d.c.kind == kind)
         .order_by(d.c.id.desc())
         .limit(1)
@@ -37,6 +39,28 @@ def active_years(conn: Connection) -> list[int]:
 
 def latest_run(conn: Connection):
     r = t.run_summary
+    if not ops_schema_caps(conn)["run_summary_ext"]:
+        stmt = (
+            select(
+                r.c.run_id,
+                r.c.finished_at,
+                r.c.years_ok,
+                r.c.years_failed,
+                r.c.source_version,
+                r.c.reconciliation,
+                literal(None),
+                literal(None),
+                literal(None),
+                literal(None),
+                literal(None),
+                literal(None),
+                literal(None),
+                literal(None),
+            )
+            .order_by(r.c.finished_at.desc())
+            .limit(1)
+        )
+        return conn.execute(stmt).first()
     stmt = (
         select(
             r.c.run_id,
@@ -79,6 +103,8 @@ def quality(conn: Connection, run_id: str):
 
 
 def status_row(conn: Connection):
+    if not ops_schema_caps(conn)["pipeline_status"]:
+        return None
     p = t.pipeline_status
     stmt = select(
         p.c.job_id,
@@ -105,6 +131,8 @@ def status_row(conn: Connection):
 
 
 def yearly_stats(conn: Connection):
+    if not ops_schema_caps(conn)["yearly_stats"]:
+        return []
     s = t.yearly_stats
     stmt = select(s.c.year, s.c.run_id, s.c.stats, s.c.updated_at).order_by(s.c.year)
     return conn.execute(stmt).all()

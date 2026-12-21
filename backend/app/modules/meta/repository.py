@@ -1,6 +1,7 @@
-from sqlalchemy import Connection, func, select
+from sqlalchemy import Connection, func, literal, select
 
 from app.shared import tables as t
+from app.shared.db import ops_schema_caps
 
 
 def year_bounds(conn: Connection):
@@ -21,8 +22,9 @@ def last_observed_month(conn: Connection):
 
 def latest_version_kind(conn: Connection, kind: str):
     d = t.data_version
+    sgv = d.c.source_gold_version if ops_schema_caps(conn)["source_gold_version"] else literal(None)
     stmt = (
-        select(d.c.id, d.c.run_id, d.c.created_at, d.c.source_gold_version)
+        select(d.c.id, d.c.run_id, d.c.created_at, sgv)
         .where(d.c.kind == kind)
         .order_by(d.c.id.desc())
         .limit(1)

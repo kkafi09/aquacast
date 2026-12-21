@@ -68,6 +68,7 @@ function PetaPage() {
           value={search.geartype}
           options={gears}
           onChange={(v) => set({ geartype: v })}
+          className="w-full sm:w-48"
         />
         <FilterSelect
           label="Batas sel lanjutan"

@@ -153,11 +153,13 @@ export function HBarChart({
   label,
   format = fmtCompact,
   height,
+  yWidth = 138,
 }: {
   rows: { name: string; value: number }[];
   label: string;
   format?: (v: number) => string;
   height?: number;
+  yWidth?: number;
 }) {
   const config = { value: { label, color: "var(--chart-1)" } } satisfies ChartConfig;
   return (
@@ -165,7 +167,7 @@ export function HBarChart({
       <BarChart data={rows} layout="vertical" margin={{ left: 0, right: 12 }}>
         <CartesianGrid horizontal={false} strokeDasharray="3 3" />
         <XAxis type="number" tick={tick} tickLine={false} axisLine={false} tickFormatter={format} />
-        <YAxis type="category" dataKey="name" tick={tick} tickLine={false} axisLine={false} width={110} interval={0} />
+        <YAxis type="category" dataKey="name" tick={tick} tickLine={false} axisLine={false} width={yWidth} interval={0} />
         <ChartTooltip
           cursor={false}
           content={<ChartTooltipContent hideLabel formatter={(v, _n, item) => (

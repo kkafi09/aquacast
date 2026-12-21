@@ -112,7 +112,7 @@ function ModelPage() {
               value: maeDiff != null ? `${maeDiff > 0 ? "+" : ""}${fmt3(maeDiff)}` : "-",
               hint:
                 maeDiffPct != null
-                  ? `${maeDiffPct > 0 ? "+" : ""}${maeDiffPct.toFixed(1)}% (negatif lebih baik)`
+                  ? `${maeDiffPct > 0 ? "+" : ""}${maeDiffPct.toLocaleString("id-ID", { maximumFractionDigits: 1 })}% (negatif lebih baik)`
                   : undefined,
             },
           ]}

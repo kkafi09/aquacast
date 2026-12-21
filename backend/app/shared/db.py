@@ -2,7 +2,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from functools import lru_cache
 
-from sqlalchemy import Connection, Engine, create_engine, func, select
+from sqlalchemy import Connection, Engine, create_engine, func, select, text
 
 from app.config import get_settings
 from app.shared.tables import data_version
@@ -34,6 +34,23 @@ def read_conn() -> Iterator[Connection]:
 def read_data_version() -> int | None:
     with read_conn() as conn:
         return conn.execute(select(func.max(data_version.c.id))).scalar()
+
+
+def ops_schema_caps(conn: Connection) -> dict[str, bool]:
+    # keep read API working against older production ops schema before migration
+    rows = conn.execute(
+        text(
+            "select table_name, column_name from information_schema.columns "
+            "where table_schema = 'ops'"
+        )
+    ).all()
+    cols = {(r[0], r[1]) for r in rows}
+    return {
+        "source_gold_version": ("data_version", "source_gold_version") in cols,
+        "run_summary_ext": ("run_summary", "years_requested") in cols,
+        "pipeline_status": ("pipeline_status", "slot") in cols,
+        "yearly_stats": ("yearly_stats", "year") in cols,
+    }
 
 
 def ping() -> None:

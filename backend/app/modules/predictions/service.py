@@ -240,7 +240,14 @@ def get_importance(
             name = model or run[2]
             if name is None:
                 return ImportanceResponse(run_id=run[0], model=None, items=[])
-            rows = repo.importance(conn, run[0], name, method.value if method else None, limit)
+            selected_method = method.value if method else None
+            if selected_method is None:
+                available = set(repo.importance_methods(conn, run[0], name))
+                for preferred in ("gain", "coef", "permutation"):
+                    if preferred in available:
+                        selected_method = preferred
+                        break
+            rows = repo.importance(conn, run[0], name, selected_method, limit)
         return ImportanceResponse(
             run_id=run[0],
             model=name,
