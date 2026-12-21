@@ -57,15 +57,13 @@ Dua mode kerja lokal:
 | 004 | [Dashboard TanStack (AquaCast)](004-dashboard-tanstack.md) | Implemented | 003 (Prediksi dan Model: 007) |
 | 005 | [CI/CD & Coolify](005-cicd-coolify.md) | Deploy manual aktif, CI/CD ditunda | 003, 004 |
 
-## Menunggu peninjauan
+## Rencana lanjutan (008–010)
 
-| Plan | Bergantung pada | Target |
-| --- | --- | --- |
-| [008 · Refactor UI AquaCast](008-refactor-ui-aquacast.md) | 003, 004 | Ringkasan manajemen dan tujuh halaman responsif |
-| [009 · Kesiapan proyek akhir](009-kesiapan-proyek-akhir.md) | 001, 002, 006, 007 | Bukti RPS, validitas publikasi, evaluasi dan demo |
-| [010 · Impor otomatis](010-impor-otomatis.md) | 008, 009 P0, 001–004, 006–007 | Unggah ZIP, progres Airflow dan pembaruan dashboard otomatis |
-
-Mulai dari integritas hasil 009 P0 dan audit UI 008. Sambungkan impor 010 setelah gate dan status publikasi siap. Gunakan hasil 009 P1 untuk memeriksa angka pada UI sebelum presentasi 009 P2.
+| Plan | Status | Bergantung pada | Target |
+| --- | --- | --- | --- |
+| [008 · Refactor UI AquaCast](008-refactor-ui-aquacast.md) | Implemented (build + HTTP 7 rute lulus; audit screenshot browser belum dijalankan) | 003, 004 | Ringkasan manajemen dan tujuh halaman responsif |
+| [009 · Kesiapan proyek akhir](009-kesiapan-proyek-akhir.md) | Implemented P0 & P1 (subset 2012–2016; P2 presentasi & run penuh 2012–2024 belum dijalankan) | 001, 002, 006, 007 | Bukti RPS, validitas publikasi, evaluasi dan demo |
+| [010 · Impor otomatis](010-impor-otomatis.md) | Implemented (RBAC, auth/CSRF, antrean, UI terverifikasi; E2E Airflow 2017 belum dijalankan) | 008, 009 P0, 001–004, 006–007 | Unggah ZIP, progres Airflow dan pembaruan dashboard otomatis |
 
 ## Urutan implementasi
 
@@ -114,5 +112,6 @@ Mulai dari integritas hasil 009 P0 dan audit UI 008. Sambungkan impor 010 setela
 | 001, 002, 006, 007 | diimplementasi, diuji end-to-end lewat Airflow pada 2012–2016 |
 | 003 (FastAPI), 004 (TanStack) | diimplementasi, diuji terhadap data nyata 2012–2016 di PostgreSQL lokal |
 | 005 | deploy manual, CI/CD ditunda |
+| 008, 009 (P0–P1), 010 | diimplementasi, diuji pada subset 2012–2016 lokal (lihat catatan masing-masing plan) |
 
 Menjalankan: salin `.env.example` ke `.env`. Untuk **mode ringan** (UI/API), jalankan `docker compose up -d postgres backend frontend` (dashboard di http://localhost:3000). Untuk **mode berat** (memicu DAG, bergantian dengan `ktodo`), cek `free -h` dan `docker ps` dulu, jalankan `docker compose run --rm pipeline db-init` bila DB baru, lalu nyalakan `docker compose up -d airflow` dan picu DAG dari UI Airflow (http://localhost:8080). Setelah selesai atau saat berganti ke `ktodo`, hentikan dengan `docker compose stop airflow` atau `docker compose stop`.

@@ -4,6 +4,7 @@ import argparse
 import base64
 import io
 import lzma
+import re
 import subprocess
 import tarfile
 
@@ -18,8 +19,15 @@ def production_proxy(template):
     proxy_ssl_verify_depth 4;
     proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
 """
+    # disable local importer routes in read-only production deployment
+    stripped = re.sub(
+        r"    location /imports/ \{.*?\n    \}\n",
+        "    location /imports/ {\n        return 404;\n    }\n",
+        template,
+        flags=re.S,
+    )
     return (
-        template.replace("    listen 80;", "    listen 80;\n" + settings)
+        stripped.replace("    listen 80;", "    listen 80;\n" + settings)
         .replace("http://${BACKEND_HOST}:${BACKEND_PORT}", "https://$api_host")
         .replace("proxy_set_header Host $host;", "proxy_set_header Host $api_host;")
     )

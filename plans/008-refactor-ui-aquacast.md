@@ -1,6 +1,6 @@
 # 008 · Refactor UI AquaCast
 
-**Pending Review** · 13 Desember 2026 · Bergantung pada 003 dan 004. Menggunakan hasil 002, 006 dan 007. Lihat [kajian proyek akhir](009-kesiapan-proyek-akhir.md).
+**Implemented** · 21 Desember 2026 · Bergantung pada 003 dan 004. Menggunakan hasil 002, 006 dan 007. Lihat [kajian proyek akhir](009-kesiapan-proyek-akhir.md).
 
 ## Tujuan dan diagnosis
 
@@ -53,3 +53,11 @@ Tinjauan tujuh tangkapan layar 1280 × 800 setelah data dimuat menemukan empat p
 - [ ] Ambil screenshot penuh ketujuh rute desktop dan ponsel setelah data, font, grafik, peta dasar dan sel terlihat. Periksa langsung kedua peta dan bagian bawah halaman. Simpan perbandingan sebelum dan sesudah.
 
 Risiko utama adalah ketidaksamaan cakupan antar-panel dan peta yang bergantung pada jaringan. Bila metadata terbatas, kurangi klaim pada panel. Sediakan gambar cadangan berlabel untuk presentasi jika tile eksternal gagal.
+
+## Catatan implementasi & verifikasi (21 Desember 2026)
+
+- Token visual Ocean Atlas (`#F5F8FA`, `#092635`, `#007681`, `#B45309` + mode gelap) diterapkan di `frontend/src/index.css`.
+- Navigasi dikelompokkan (`Eksplorasi`, `Prediksi`, `Kualitas data`) di `nav.ts`/`sidebar.tsx`; `AppShell` memakai satu baris `CoverageBar` dengan `aria-live="polite"` menggantikan `PartialBanner`. Komponen usang `partial-banner.tsx` dan `kpi-card.tsx` dihapus dan diganti `coverage-bar.tsx` serta `metric-strip.tsx`.
+- Ketujuh rute (`/`, `/tren`, `/peta`, `/negara`, `/prediksi`, `/model`, `/pipeline`) direfactor mengikuti rancangan, termasuk pemisahan evaluasi historis vs ramalan `t+1`, pembedaan `n_active_cells` vs `published_cell_count` dari `/api/meta`, peta klik-sematkan detail + tombol kembali ke dunia + deteksi gagal tile basemap, perbaikan `[object Object]` pada `/pipeline` menjadi tabel rekonsiliasi terstruktur, serta tabel statistik deskriptif tahunan & profil durasi/RSS.
+- Verifikasi: `bun run lint`, `bun run typecheck`, `bun run build` lulus tanpa error; cek grep mengonfirmasi tidak ada `<select>`, `type="date"`, atau `confirm(` di `frontend/src`; ketujuh rute SPA melalui nginx mengembalikan HTTP `200`; `/api/meta` menampilkan `n_active_cells: 864648`, `max_publish_cells: 20000`, `published_cell_count: 20000` dari DB nyata.
+- Belum dijalankan: audit visual screenshot penuh lintas lebar layar (390, 768, 1280, 1440 px) di browser nyata.

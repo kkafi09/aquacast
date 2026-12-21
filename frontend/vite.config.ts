@@ -21,9 +21,12 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   const target =
     env.VITE_PROXY_TARGET || `http://localhost:${env.BACKEND_PORT || 8101}`;
+  const importsTarget =
+    env.VITE_IMPORTS_TARGET || `http://localhost:${env.IMPORTER_PORT || 8090}`;
   const proxy = {
     "/api": { target, changeOrigin: true },
     "/health": { target, changeOrigin: true },
+    "/imports": { target: importsTarget, changeOrigin: true },
   };
   return {
     plugins: [

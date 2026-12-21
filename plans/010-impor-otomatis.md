@@ -1,6 +1,6 @@
 # 010 · Impor tahunan, progres Airflow dan pembaruan dashboard
 
-**Pending Review** · 13 Desember 2026 · Mengembangkan 001, 002, 003, 004, 006 dan 007. Gunakan desain [008](008-refactor-ui-aquacast.md) dan syarat integritas [009 P0](009-kesiapan-proyek-akhir.md).
+**Implemented (lokal, terverifikasi unit/integrasi tanpa E2E Airflow 2017 penuh)** · 21 Desember 2026 · Mengembangkan 001, 002, 003, 004, 006 dan 007. Gunakan desain [008](008-refactor-ui-aquacast.md) dan syarat integritas [009 P0](009-kesiapan-proyek-akhir.md).
 
 ## Pengalaman yang dituju
 
@@ -46,3 +46,14 @@ Gunakan persentase hanya untuk byte terukur. Untuk Spark tampilkan nama tahap, t
 - [ ] Sambungkan UI 008 dan endpoint status. Buka dua tab sebagai operator dan manajemen. Unggah 2017, pindah halaman, muat ulang tab operator setelah 202 dan verifikasi progres berlanjut tanpa klik tambahan.
 - [ ] Pastikan dashboard lama tetap dapat digunakan selama proses. Setelah publikasi, target tab aktif mendeteksi versi baru dalam 20 detik pada jaringan lokal sehat. Periksa KPI, tren, peta, negara, tahun dan laporan kualitas terhadap PostgreSQL. Uji filter tetap dan otomatis. Pastikan tidak ada penjumlahan ganda.
 - [ ] Verifikasi jalur ML berhasil, tertunda dan gagal terpisah. Ulangi impor identik tanpa duplikasi run atau versi. Catat waktu tiap tahap, hasil, versi dan screenshot demo. Jalankan lint, typecheck, build dan tes anti-kebocoran sesuai konvensi proyek.
+
+## Catatan implementasi & verifikasi (21 Desember 2026)
+
+- **Database & RBAC:** schema internal `imports` (`jobs`, `job_events`, `operator_sessions`) dibuat lewat `pipeline/sql/imports.sql`, dan status publik aman lewat `ops.pipeline_status`. Peran `import_worker` dikonfigurasi di `db.py` (`db-init`). Verifikasi PostgreSQL nyata: `dashboard_ro` ditolak akses ke `imports.jobs` (`InsufficientPrivilege`) dan ditolak menulis ke `gold` (`ReadOnlySqlTransaction`); `import_worker` ditolak menulis ke `gold` dan `ml` (`InsufficientPrivilege`), dapat membaca `imports.jobs` dan `ops.pipeline_status`.
+- **Layanan importer:** `pipeline/src/pipeline/importer/` (`config.py`, `auth.py`, `catalog.py`, `storage.py`, `airflow_client.py`, `dispatcher.py`, `app.py`) dengan `pipeline/Dockerfile.importer` ringan (tanpa Spark/JDK/ML), service `importer` di `docker-compose.yml` (`profiles: ["imports"]`, `0.5 CPU`, `192m RAM`), proxy `/imports/` dinamis di `frontend/nginx.conf.template`, serta fallback `_active_gold` untuk gold lama tanpa kolom `manifest`.
+- **API & UI:** endpoint `/api/pipeline/status` tanpa cache (menyelaraskan `VersionedCache`), `usePipelineStatusMonitor` di `AppShell` (polling 3 dtk aktif / 15 dtk idle saat tab terlihat), serta panel operator `ImportManager` di `/pipeline` (login shadcn `Dialog`, unggah ZIP dengan progres byte XHR, katalog lokal 2012–2024, riwayat job & event, coba lagi/ulangi ML).
+- **Verifikasi runtime:**
+  - Mode nonaktif (tanpa `OPERATOR_*`): `/imports/health` → `{"status":"disabled"}`, `/imports/auth/me` → `{"enabled":false,"authenticated":false}`, `/imports/catalog` → `503 imports_disabled`.
+  - Mode aktif (TestClient terhadap PostgreSQL lokal): `unauth_catalog_401`, `login_rate_limit_429`, `login_httponly_cookie_and_csrf`, `catalog_2012_2016_active_2017_available`, `missing_csrf_403`, `already_available_2016`, `enqueue_2017_202`, `dedup_2017_200`, `missing_prior_year_409`, `logout_200` seluruhnya lulus; data uji dan inbox sementara dibersihkan kembali.
+  - Seluruh stack lokal dihentikan (`docker compose --profile imports stop`) setelah verifikasi agar RAM bebas.
+- **Belum dijalankan:** alur E2E impor 2017 nyata melalui Airflow `gfw_pipeline` → publikasi → `gfw_train` (memerlukan giliran RAM host untuk Airflow + Spark) dan uji manual dua tab browser sekaligus.

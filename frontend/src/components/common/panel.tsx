@@ -16,12 +16,16 @@ export function Panel({
   children: ReactNode;
 }) {
   return (
-    <Card className={cn("gap-3 py-4", className)}>
+    <Card className={cn("gap-3 rounded-xl border py-4 shadow-none", className)}>
       <CardHeader className="px-4 sm:px-5">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
-            <CardTitle className="text-base">{title}</CardTitle>
-            {description && <CardDescription className="mt-1">{description}</CardDescription>}
+            <CardTitle className="text-base font-semibold text-foreground">{title}</CardTitle>
+            {description && (
+              <CardDescription className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                {description}
+              </CardDescription>
+            )}
           </div>
           {actions}
         </div>

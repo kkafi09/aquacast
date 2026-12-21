@@ -8,7 +8,7 @@ class Settings(BaseSettings):
 
     database_url: str
     cors_origins: str = "http://localhost:3000"
-    cache_check_seconds: float = 5.0
+    cache_check_seconds: float = 2.0
     cache_max_entries: int = 512
     pool_size: int = 3
     pool_max_overflow: int = 2

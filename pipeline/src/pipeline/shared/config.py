@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     database_admin_url: str = "postgresql://postgres:change-me@localhost:5433/mancing"
     pipeline_writer_password: str = "writer-pass"
     dashboard_ro_password: str = "readonly-pass"
+    import_worker_password: str = "import-pass"
 
     zenodo_record_id: int = 14982712
     keep_zip: bool = False
@@ -48,6 +49,18 @@ class Settings(BaseSettings):
     @property
     def models_dir(self) -> Path:
         return self.data_dir / "models"
+
+    @property
+    def inbox_dir(self) -> Path:
+        return self.data_dir / "_inbox"
+
+    @property
+    def workspaces_dir(self) -> Path:
+        return self.data_dir / "_workspaces"
+
+    @property
+    def locks_dir(self) -> Path:
+        return self.data_dir / "_locks"
 
 
 @lru_cache

@@ -1,6 +1,6 @@
 # 009 · Kajian dan rencana penguatan proyek akhir AquaCast
 
-**Pending Review** · 13 Desember 2026 · Kajian selesai, tindak lanjut diusulkan untuk 001, 002, 006 dan 007. Temuan dapat digunakan dalam [008](008-refactor-ui-aquacast.md).
+**Implemented (P0 & P1 pada subset 2012–2016)** · 21 Desember 2026 · Tindak lanjut diterapkan pada 001, 002, 006, dan 007. Digunakan bersama [008](008-refactor-ui-aquacast.md) dan [010](010-impor-otomatis.md).
 
 ## Keputusan
 
@@ -71,3 +71,26 @@ GROUP BY model;
 - [ ] Selaraskan slide dengan implementasi TanStack + FastAPI, PySpark lokal, PostgreSQL Docker dan dua model ML. Jelaskan alasan memilih Airflow melalui pemetaan task per tahun, retry unduhan dan pool heavy satu slot yang membatasi beban. Pemicu manual cocok dengan arsip statis. Untuk eksekusi sekali saja CLI cukup, dan biaya scheduler perlu diakui.
 
 **Selesai bila** setiap RQ memiliki angka yang bisa direproduksi, publikasi gagal tidak merusak data aktif, cakupan jelas, benchmark tercatat dan demo berjalan tanpa pelatihan ulang. Verifikasi manual mengikuti konvensi proyek. Plan 005 tetap ditunda.
+
+## Catatan implementasi & verifikasi (21 Desember 2026)
+
+- **P0 integritas:**
+  - `pipeline/sql/ops.sql` dimigrasi idempoten (`ops.data_version` + `source_gold_version`/`source_gold_run_id`/`manifest`, `ops.run_summary` + `years_requested`/`years_reused`/`years_published`/`strict_mode`/`gate_ok`/`gate_error`/`published`/`manifest`/`timings`, `ops.pipeline_status`, `ops.yearly_stats`).
+  - `pipeline/src/pipeline/manifest.py`, `silver.py`, `gold.py`, dan `ingest.py` menerapkan manifest partisi eksplisit (tanpa glob `year=*` bebas), ruang kerja terisolasi, `effort_cell_month` staging, `publish_lock()` (flock + `pg_advisory_lock`), swap idempoten, validasi kelengkapan 12 bulan & rekonsiliasi 5 tabel gold di `validate_gate_results`.
+  - `airflow/dags/gfw_pipeline.py` dan `gfw_train.py` memakai `strict_mode=True` dan memastikan `quality_report` tetap mencatat kegagalan sebelum melempar `RuntimeError` agar DAG tetap merah tanpa mengubah data aktif.
+  - `features.py` melaporkan `missing_source_months` dan `out_of_train_cells_summary`, serta membaca snapshot di bawah shared `publish_lock`.
+  - Verifikasi 4 tes di `pipeline/tests/test_leakage.py` (dijalankan di dalam kontainer `pipeline` ber-PySpark/Java dengan shim minimal karena `pytest` tidak dibundel di image): seluruh 4 tes lulus (`test_features_ignore_future_data`, `test_active_cells_and_groups_ignore_future_data`, `test_select_best_uses_validation_only`, `test_quality_gate_rejects_missing_month_or_mismatch`).
+  - Uji negatif P0 terisolasi: ZIP korup (`BadZipFile`) dan ZIP berisi 1 CSV ditolak; `ops.data_version` gold aktif tetap `#4` (`t1`).
+- **P1 analitik & optimasi:**
+  - `pipeline/src/pipeline/shared/profiling.py` (`track_stage`) mencatat durasi dan puncak RSS per tahap; `train.py` mengganti `_importance` menjadi reservoir sampling streaming (maks 100.000 baris), menambah diagnostik residu/bias per model × split × kelompok sel (`residuals.json` + `config.json`), serta mencatat perbandingan baseline terbaik secara terpisah di `choose_best_model`.
+  - `pipeline/src/pipeline/stats.py` menghitung statistik deskriptif per tahun (`t1`, 2012–2016) dan menyimpannya ke `ops.yearly_stats` serta `data/_runs/t1/descriptive_stats.{json,md}`:
+
+| Tahun | Sel aktif | Porsi nol | Mean | Median | Std | p95 | p99 | Bulan puncak |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 2012 | 372.342 | 83,99% | 10,80 | 3,29 | 45,49 | 34,66 | 114,42 | 11 |
+| 2013 | 517.027 | 81,51% | 19,02 | 3,64 | 98,23 | 62,11 | 263,95 | 9 |
+| 2014 | 584.832 | 81,38% | 21,18 | 3,71 | 116,76 | 70,33 | 301,69 | 9 |
+| 2015 | 724.271 | 80,91% | 19,04 | 3,49 | 104,16 | 60,10 | 265,78 | 5 |
+| 2016 | 913.198 | 79,50% | 17,20 | 3,15 | 104,98 | 50,80 | 228,13 | 9 |
+
+- **Belum dijalankan:** pelatihan ulang ML dengan kode baru (`residuals.json` dan `out_of_train_cells_summary` baru akan terisi pada run `gfw_train` berikutnya), run penuh 2012–2024, dan penyusunan slide/gladi demo P2.

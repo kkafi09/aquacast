@@ -8,6 +8,28 @@ def year_bounds(conn: Connection):
     return conn.execute(select(func.min(m.c.year), func.max(m.c.year))).one()
 
 
+def available_years(conn: Connection) -> list[int]:
+    m = t.effort_monthly
+    stmt = select(m.c.year).distinct().order_by(m.c.year)
+    return [int(r[0]) for r in conn.execute(stmt).all()]
+
+
+def last_observed_month(conn: Connection):
+    m = t.effort_monthly
+    return conn.execute(select(func.max(m.c.date))).scalar()
+
+
+def latest_version_kind(conn: Connection, kind: str):
+    d = t.data_version
+    stmt = (
+        select(d.c.id, d.c.run_id, d.c.created_at, d.c.source_gold_version)
+        .where(d.c.kind == kind)
+        .order_by(d.c.id.desc())
+        .limit(1)
+    )
+    return conn.execute(stmt).first()
+
+
 def flags(conn: Connection):
     m = t.effort_monthly
     stmt = select(m.c.flag, func.min(m.c.flag_group)).group_by(m.c.flag).order_by(m.c.flag)
@@ -27,12 +49,26 @@ def geartypes(conn: Connection):
 def current_run(conn: Connection):
     r = t.model_runs
     stmt = (
-        select(r.c.run_id, r.c.selected_model)
+        select(r.c.run_id, r.c.selected_model, r.c.config)
         .where(r.c.is_current)
         .order_by(r.c.created_at.desc())
         .limit(1)
     )
     return conn.execute(stmt).first()
+
+
+def published_cell_count(conn: Connection, run_id: str) -> int:
+    c = t.predictions_cell
+    stmt = (
+        select(func.count())
+        .select_from(
+            select(c.c.cell_lat, c.c.cell_lon)
+            .where(c.c.run_id == run_id)
+            .distinct()
+            .subquery()
+        )
+    )
+    return int(conn.execute(stmt).scalar() or 0)
 
 
 def prediction_months(conn: Connection, run_id: str):

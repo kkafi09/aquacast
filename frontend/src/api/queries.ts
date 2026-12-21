@@ -5,6 +5,7 @@ import type { components } from "./schema";
 export type Schemas = components["schemas"];
 export type Meta = Res<"/api/meta">;
 export type CellGroup = Schemas["CellGroup"];
+export type PipelineStatus = Res<"/api/pipeline/status">;
 
 export const queries = {
   meta: () =>
@@ -84,5 +85,11 @@ export const queries = {
     queryOptions({
       queryKey: ["pipeline"],
       queryFn: ({ signal }) => apiGet("/api/pipeline/report", undefined, signal),
+    }),
+  pipelineStatus: () =>
+    queryOptions({
+      queryKey: ["pipelineStatus"],
+      queryFn: ({ signal }) => apiGet("/api/pipeline/status", undefined, signal),
+      staleTime: 0,
     }),
 };

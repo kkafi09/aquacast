@@ -276,6 +276,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/pipeline/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Status */
+        get: operations["getPipelineStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -469,6 +486,21 @@ export interface components {
         MetaResponse: {
             /** Data Version */
             data_version: number | null;
+            /** Gold Version */
+            gold_version?: number | null;
+            /** Gold Published At */
+            gold_published_at?: string | null;
+            /** Last Observed Month */
+            last_observed_month?: string | null;
+            /** Ml Version */
+            ml_version?: number | null;
+            /** Ml Source Gold Version */
+            ml_source_gold_version?: number | null;
+            /**
+             * Available Years
+             * @default []
+             */
+            available_years: number[];
             years: components["schemas"]["YearBounds"] | null;
             /** Flags */
             flags: components["schemas"]["FlagOption"][];
@@ -566,9 +598,74 @@ export interface components {
         /** PipelineReportResponse */
         PipelineReportResponse: {
             data_version: components["schemas"]["DataVersionInfo"] | null;
+            gold_version?: components["schemas"]["DataVersionInfo"] | null;
+            ml_version?: components["schemas"]["DataVersionInfo"] | null;
+            /**
+             * Available Years
+             * @default []
+             */
+            available_years: number[];
             run: components["schemas"]["RunSummary"] | null;
             /** Quality */
             quality: components["schemas"]["QualityYear"][];
+            /**
+             * Yearly Stats
+             * @default []
+             */
+            yearly_stats: components["schemas"]["YearlyStatItem"][];
+        };
+        /** PipelineStatusResponse */
+        PipelineStatusResponse: {
+            /** Job Id */
+            job_id?: string | null;
+            /** Year */
+            year?: number | null;
+            /** Stage */
+            stage?: string | null;
+            /**
+             * State
+             * @default idle
+             */
+            state: string;
+            /** Completed Steps */
+            completed_steps?: number | null;
+            /** Total Steps */
+            total_steps?: number | null;
+            /** Started At */
+            started_at?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+            /**
+             * Attempt
+             * @default 0
+             */
+            attempt: number;
+            /** Message */
+            message?: string | null;
+            /** Gold Version */
+            gold_version?: number | null;
+            /** Gold Run Id */
+            gold_run_id?: string | null;
+            /** Gold Published At */
+            gold_published_at?: string | null;
+            /** Ml Version */
+            ml_version?: number | null;
+            /** Ml Run Id */
+            ml_run_id?: string | null;
+            /** Ml Source Gold Version */
+            ml_source_gold_version?: number | null;
+            /**
+             * Ml State
+             * @default idle
+             */
+            ml_state: string;
+            /** Ml Message */
+            ml_message?: string | null;
+            /**
+             * Active Years
+             * @default []
+             */
+            active_years: number[];
         };
         /** PredictionCell */
         PredictionCell: {
@@ -622,6 +719,12 @@ export interface components {
             forecast_month: string | null;
             /** Provisional From Year */
             provisional_from_year: number;
+            /** N Active Cells */
+            n_active_cells?: number | null;
+            /** Max Publish Cells */
+            max_publish_cells?: number | null;
+            /** Published Cell Count */
+            published_cell_count?: number | null;
         };
         /** QualityYear */
         QualityYear: {
@@ -686,6 +789,24 @@ export interface components {
             reconciliation: {
                 [key: string]: unknown;
             };
+            /** Years Requested */
+            years_requested?: number[] | null;
+            /** Years Reused */
+            years_reused?: number[] | null;
+            /** Years Published */
+            years_published?: number[] | null;
+            /** Strict Mode */
+            strict_mode?: boolean | null;
+            /** Gate Ok */
+            gate_ok?: boolean | null;
+            /** Gate Error */
+            gate_error?: string | null;
+            /** Published */
+            published?: boolean | null;
+            /** Timings */
+            timings?: {
+                [key: string]: unknown;
+            } | null;
         };
         /** SeasonalityPoint */
         SeasonalityPoint: {
@@ -768,6 +889,22 @@ export interface components {
             fishing_hours: number;
             /** Fishing Ratio */
             fishing_ratio: number | null;
+        };
+        /** YearlyStatItem */
+        YearlyStatItem: {
+            /** Year */
+            year: number;
+            /** Run Id */
+            run_id: string;
+            /** Stats */
+            stats: {
+                [key: string]: unknown;
+            };
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /** YearlyTrendResponse */
         YearlyTrendResponse: {
@@ -1702,6 +1839,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PipelineReportResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getPipelineStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineStatusResponse"];
                 };
             };
             /** @description Not Found */

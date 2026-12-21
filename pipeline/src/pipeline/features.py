@@ -4,7 +4,10 @@ from dataclasses import asdict, dataclass
 from pyspark.sql import DataFrame, SparkSession, Window
 from pyspark.sql import functions as F
 
+from . import db
+from .events import emit_event
 from .shared.config import get_settings
+from .shared.profiling import track_stage
 from .shared.spark import get_spark
 
 FEATURES = [
@@ -56,7 +59,9 @@ def compute_features(cell_month: DataFrame, active_cells: DataFrame) -> DataFram
     spark = cell_month.sparkSession
     bounds = cell_month.agg(F.min("date").alias("lo"), F.max("date").alias("hi")).first()
     months = spark.range(1).select(
-        F.explode(F.sequence(F.lit(bounds["lo"]), F.lit(bounds["hi"]), F.expr("interval 1 month"))).alias("date")
+        F.explode(
+            F.sequence(F.lit(bounds["lo"]), F.lit(bounds["hi"]), F.expr("interval 1 month"))
+        ).alias("date")
     )
     dense = (
         active_cells.crossJoin(months)
@@ -111,67 +116,173 @@ def active_cells(cell_month: DataFrame, train_end: int) -> DataFrame:
     )
 
 
-def read_cell_month(spark: SparkSession) -> DataFrame:
-    s = get_settings()
-    path = s.gold_dir / "effort_cell_month"
-    return spark.read.option("basePath", str(path)).parquet(str(path / "year=*")).select(
-        "date",
-        F.col("cell_ll_lat").cast("float").alias("cell_ll_lat"),
-        F.col("cell_ll_lon").cast("float").alias("cell_ll_lon"),
-        "fishing_hours",
-        F.col("n_flags").cast("int").alias("n_flags"),
-        "top_parent_share",
-        "mmsi_present_max",
-    )
-
-
-def build_features(run_id: str, split: Split, max_cells: int = 50_000) -> dict:
-    split.check()
-    s = get_settings()
-    spark = get_spark("features")
-    cm = read_cell_month(spark)
-    active = active_cells(cm, split.train_end)
-    feats = compute_features(cm, active)
-
-    # kelompok sel dari rata-rata fishing_hours periode train (tanpa melihat val/test)
+def compute_active_and_groups(
+    feats: DataFrame, train_end: int, max_cells: int
+) -> tuple[DataFrame, float, float]:
+    """kelompok sel dan subset publikasi hanya dihitung dari periode train (tanpa kebocoran)."""
     train_mean = (
-        feats.filter(F.year("target_date") <= split.train_end)
+        feats.filter(F.year("target_date") <= train_end)
         .groupBy("cell_ll_lat", "cell_ll_lon")
         .agg(F.avg("target").alias("cell_mean"))
     )
     q = train_mean.approxQuantile("cell_mean", [0.5, 0.9], 0.001)
-    lo, hi = q[0], q[1]
+    lo, hi = float(q[0]), float(q[1])
     groups = train_mean.select(
         "cell_ll_lat",
         "cell_ll_lon",
-        "cell_mean",
-        F.when(F.col("cell_mean") <= lo, "low").when(F.col("cell_mean") <= hi, "mid").otherwise("high").alias("cell_group"),
+        F.when(F.col("cell_mean") <= lo, "low")
+        .when(F.col("cell_mean") <= hi, "mid")
+        .otherwise("high")
+        .alias("cell_group"),
     )
-    keep_n = train_mean.orderBy(F.col("cell_mean").desc()).limit(max_cells)
-    keep = keep_n.select("cell_ll_lat", "cell_ll_lon").withColumn("publish_cell", F.lit(True))
-    feats = (
-        feats.join(groups.drop("cell_mean"), ["cell_ll_lat", "cell_ll_lon"], "left")
+    keep = (
+        train_mean.orderBy(F.col("cell_mean").desc(), F.col("cell_ll_lat"), F.col("cell_ll_lon"))
+        .limit(max_cells)
+        .select("cell_ll_lat", "cell_ll_lon")
+        .withColumn("publish_cell", F.lit(True))
+    )
+    out = (
+        feats.join(groups, ["cell_ll_lat", "cell_ll_lon"], "left")
         .join(keep, ["cell_ll_lat", "cell_ll_lon"], "left")
         .withColumn("publish_cell", F.coalesce("publish_cell", F.lit(False)))
         .withColumn("target_year", F.year("target_date"))
         .withColumn("cell_group", F.coalesce("cell_group", F.lit("low")))
     )
-    out = s.features_dir / run_id
-    feats.repartition("target_year").write.mode("overwrite").partitionBy("target_year").parquet(str(out / "data"))
+    return out, lo, hi
 
-    n_cells = active.count()
+
+def _missing_source_months(cell_month: DataFrame) -> list[str]:
+    spark = cell_month.sparkSession
+    bounds = cell_month.agg(F.min("date").alias("lo"), F.max("date").alias("hi")).first()
+    if not bounds or bounds["lo"] is None or bounds["hi"] is None:
+        return []
+    expected = spark.range(1).select(
+        F.explode(
+            F.sequence(F.lit(bounds["lo"]), F.lit(bounds["hi"]), F.expr("interval 1 month"))
+        ).alias("date")
+    )
+    actual = cell_month.select("date").distinct()
+    missing = expected.join(actual, "date", "left_anti").orderBy("date").collect()
+    return [str(r["date"]) for r in missing]
+
+
+def _out_of_train_summary(
+    cell_month: DataFrame, active: DataFrame, train_end: int
+) -> list[dict]:
+    later = cell_month.filter(F.year("date") > train_end)
+    flagged = later.join(
+        active.withColumn("_in_train", F.lit(1)),
+        ["cell_ll_lat", "cell_ll_lon"],
+        "left",
+    ).withColumn("_in_train", F.coalesce("_in_train", F.lit(0)))
+    rows = (
+        flagged.withColumn("year", F.year("date"))
+        .groupBy("year")
+        .agg(
+            F.sum("fishing_hours").alias("total_hours"),
+            F.sum(F.when(F.col("_in_train") == 1, F.col("fishing_hours")).otherwise(0.0)).alias(
+                "in_train_hours"
+            ),
+            F.sum(F.when(F.col("_in_train") == 0, F.col("fishing_hours")).otherwise(0.0)).alias(
+                "new_cell_hours"
+            ),
+            F.countDistinct(
+                F.when(F.col("_in_train") == 0, F.struct("cell_ll_lat", "cell_ll_lon"))
+            ).alias("new_cell_count"),
+        )
+        .orderBy("year")
+        .collect()
+    )
+    out = []
+    for r in rows:
+        tot = float(r["total_hours"] or 0.0)
+        new_h = float(r["new_cell_hours"] or 0.0)
+        out.append(
+            {
+                "year": int(r["year"]),
+                "total_hours": tot,
+                "in_train_hours": float(r["in_train_hours"] or 0.0),
+                "new_cell_hours": new_h,
+                "new_cell_share": (new_h / tot) if tot > 0 else 0.0,
+                "new_cell_count": int(r["new_cell_count"] or 0),
+            }
+        )
+    return out
+
+
+def read_cell_month(spark: SparkSession) -> DataFrame:
+    s = get_settings()
+    path = s.gold_dir / "effort_cell_month"
+    return (
+        spark.read.option("basePath", str(path))
+        .parquet(str(path / "year=*"))
+        .select(
+            "date",
+            F.col("cell_ll_lat").cast("float").alias("cell_ll_lat"),
+            F.col("cell_ll_lon").cast("float").alias("cell_ll_lon"),
+            "fishing_hours",
+            F.col("n_flags").cast("int").alias("n_flags"),
+            "top_parent_share",
+            "mmsi_present_max",
+        )
+    )
+
+
+def build_features(
+    run_id: str,
+    split: Split,
+    max_cells: int = 20_000,
+    *,
+    job_id: str | None = None,
+) -> dict:
+    split.check()
+    s = get_settings()
+    emit_event(
+        job_id,
+        "prediksi",
+        "running",
+        completed_steps=1,
+        total_steps=4,
+        message="Menyiapkan fitur ML dari snapshot gold aktif",
+        ml_only=True,
+    )
+    with db.publish_lock(shared=True), track_stage(run_id, "build_features"):
+        gold_ver = db.latest_version("gold")
+        spark = get_spark("features")
+        cm = read_cell_month(spark)
+        missing_months = _missing_source_months(cm)
+        active = active_cells(cm, split.train_end)
+        oot = _out_of_train_summary(cm, active, split.train_end)
+        raw_feats = compute_features(cm, active)
+        feats, lo, hi = compute_active_and_groups(raw_feats, split.train_end, max_cells)
+        out = s.features_dir / run_id
+        feats.repartition("target_year").write.mode("overwrite").partitionBy("target_year").parquet(
+            str(out / "data")
+        )
+        n_cells = active.count()
+
     meta = {
         "run_id": run_id,
         "split": asdict(split),
+        "source_gold_version": gold_ver["id"] if gold_ver else None,
+        "source_gold_run_id": gold_ver["run_id"] if gold_ver else None,
         "n_active_cells": n_cells,
         "cell_group_thresholds": {"low_max": lo, "mid_max": hi},
         "max_publish_cells": max_cells,
+        "missing_source_months": missing_months,
+        "out_of_train_cells_summary": oot,
         "features": FEATURES,
     }
     (out / "meta.json").write_text(json.dumps(meta, indent=2))
     latest = s.features_dir / "latest.json"
     latest.write_text(json.dumps({"run_id": run_id}))
-    return {"run_id": run_id, "status": "built", "n_active_cells": n_cells}
+    return {
+        "run_id": run_id,
+        "status": "built",
+        "n_active_cells": n_cells,
+        "source_gold_version": meta["source_gold_version"],
+        "missing_source_months": missing_months,
+    }
 
 
 def latest_features_run() -> str:

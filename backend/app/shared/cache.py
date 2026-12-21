@@ -28,6 +28,16 @@ class VersionedCache:
                 self._version = version
             self._checked = now
 
+    def sync_version(self, latest_id: int | None) -> bool:
+        """drop cached entries immediately when status polling sees a new data version."""
+        with self._lock:
+            changed = latest_id != self._version
+            if changed:
+                self._data.clear()
+                self._version = latest_id
+            self._checked = time.monotonic()
+            return changed
+
     @property
     def version(self) -> int | None:
         return self._version

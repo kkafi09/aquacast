@@ -72,6 +72,27 @@ services:
     mem_limit: 2g
     entrypoint: ["python", "-m", "pipeline"]
 
+  importer:
+    build:
+      context: ./pipeline
+      dockerfile: Dockerfile.importer
+    profiles: ["imports"]
+    user: "${AIRFLOW_UID:-50000}:0"
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+      IMPORT_DATABASE_URL: ${IMPORT_DATABASE_URL}
+      AIRFLOW_URL: http://airflow:8080
+    volumes:
+      - ./data:/data
+    ports:
+      - "127.0.0.1:${IMPORTER_PORT:-8090}:8090"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    cpus: 0.5
+    mem_limit: 192m
+
   backend:
     build: ./backend
     env_file: .env
@@ -90,6 +111,8 @@ services:
     environment:
       BACKEND_HOST: backend
       BACKEND_PORT: "8000"
+      IMPORTS_HOST: importer
+      IMPORTS_PORT: "8090"
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-3000}:80"
     depends_on:
